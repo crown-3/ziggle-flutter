@@ -394,9 +394,11 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(V5NoticeCard), findsWidgets);
+    expect(find.byType(V5NoticeCard), findsOneWidget);
     expect(find.byType(V5NavigationBar), findsOneWidget);
     expect(find.byType(NativeTabBarOverlay), findsNothing);
+    expect(find.text('전체'), findsNothing);
+    expect(find.text('학사 · 하우스'), findsNothing);
   });
 
   test('all four locales define v5.prompt strings', () async {

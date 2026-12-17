@@ -183,14 +183,15 @@ class _MiniPhonePreview extends StatelessWidget {
   static const _scale = 0.5;
   static const _virtualWidth = (_frameWidth - 2) / _scale;
   static const _virtualHeight = (_frameHeight - 2) / _scale;
+  static const _cardWidth = 180.5 / _scale;
+  static const _cardTop = (9.0 - 1.0) / _scale;
 
   static void _noop() {}
   static void _noopIndex(int _) {}
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t.v5;
-    final prompt = t.prompt;
+    final prompt = context.t.v5.prompt;
     final now = DateTime.now();
     final lang = Language.getCurrentLanguage();
 
@@ -224,33 +225,6 @@ class _MiniPhonePreview extends StatelessWidget {
       crawledUrl: null,
       summary: null,
     );
-
-    final secondaryNotice = NoticeEntity(
-      id: -2,
-      views: 0,
-      langs: [lang],
-      deadline: null,
-      currentDeadline: null,
-      createdAt: now.subtract(const Duration(hours: 2)),
-      deletedAt: null,
-      tags: const [],
-      titles: {lang: prompt.previewTitle},
-      contents: {lang: prompt.previewBody},
-      additionalContents: const [],
-      reactions: const [],
-      author: AuthorEntity(name: prompt.previewAuthor, uuid: ''),
-      images: const [],
-      documents: const [],
-      isReminded: false,
-      isBookmarked: false,
-      publishedAt: now,
-      group: null,
-      category: NoticeCategory.etc,
-      crawledUrl: null,
-      summary: null,
-    );
-
-    final categories = [t.all, t.academic, t.recruit, t.event];
 
     return ExcludeSemantics(
       child: IgnorePointer(
@@ -293,60 +267,16 @@ class _MiniPhonePreview extends StatelessWidget {
                       color: V5.gray50,
                       child: Stack(
                         children: [
-                          Positioned.fill(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  SizedBox(
-                                    height: 34,
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      physics:
-                                          const NeverScrollableScrollPhysics(),
-                                      child: Row(
-                                        spacing: 6,
-                                        children: [
-                                          for (
-                                            var i = 0;
-                                            i < categories.length;
-                                            i++
-                                          )
-                                            _MiniCategoryPill(
-                                              label: categories[i],
-                                              selected: i == 0,
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  V5NoticeCard(
-                                    notice: primaryNotice,
-                                    onOpen: _noop,
-                                    onLike: _noop,
-                                    onBookmark: _noop,
-                                    onShare: _noop,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Expanded(
-                                    child: ClipRect(
-                                      child: OverflowBox(
-                                        alignment: Alignment.topCenter,
-                                        maxHeight: double.infinity,
-                                        child: V5NoticeCard(
-                                          notice: secondaryNotice,
-                                          onOpen: _noop,
-                                          onLike: _noop,
-                                          onBookmark: _noop,
-                                          onShare: _noop,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          Positioned(
+                            top: _cardTop,
+                            left: (_virtualWidth - _cardWidth) / 2,
+                            width: _cardWidth,
+                            child: V5NoticeCard(
+                              notice: primaryNotice,
+                              onOpen: _noop,
+                              onLike: _noop,
+                              onBookmark: _noop,
+                              onShare: _noop,
                             ),
                           ),
                           Positioned(
@@ -369,34 +299,6 @@ class _MiniPhonePreview extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniCategoryPill extends StatelessWidget {
-  const _MiniCategoryPill({required this.label, required this.selected});
-
-  final String label;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: selected ? V5.gray900 : const Color(0xffffffff),
-        border: selected ? null : Border.all(color: V5.gray200),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        child: Text(
-          label,
-          style: V5.label14.copyWith(
-            color: selected ? const Color(0xffffffff) : V5.gray600,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
       ),
