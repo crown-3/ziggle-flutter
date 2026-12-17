@@ -81,7 +81,19 @@
     "notificationOff": "알림이 꺼져 있어요",
     "newUiHint": "피드, 탭 바, 공지 작성 화면에 새 디자인을 적용해요",
     "termsOfService": "서비스 이용약관",
-    "team": "학생회 정보국 인포팀"
+    "team": "학생회 정보국 인포팀",
+    "prompt": {
+      "badge": "NEW",
+      "title": "새로운 UI를 시험해 보시겠어요?",
+      "description": "피드, 탭 바, 공지 작성 화면이 새롭게 바뀌어요.\n설정에서 언제든 이전 화면으로 되돌릴 수 있어요.",
+      "highlightWrite": "새로워진 공지 작성",
+      "highlightBookmark": "북마크 탭에서 저장한 공지 모아 보기",
+      "tryNow": "새 UI 사용해 보기",
+      "later": "다음에 할게요",
+      "previewAuthor": "인포팀",
+      "previewTitle": "2026 봄학기 신규 부원 모집 안내",
+      "previewBody": "지스트 학생들의 더 나은 캠퍼스 생활을 함께 만들어 갈 부원을 모집합니다."
+    }
   },
   "navigation": {
     "home": "홈",

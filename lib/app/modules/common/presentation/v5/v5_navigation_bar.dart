@@ -25,6 +25,7 @@ class V5NavigationBar extends StatelessWidget {
     required this.onChatbotPressed,
     required this.onWritePressed,
     required this.obscured,
+    this.forceFlutter = false,
   });
 
   final int selectedIndex;
@@ -35,6 +36,10 @@ class V5NavigationBar extends StatelessWidget {
   /// Something covers the bar. The native bar is drawn above all Flutter
   /// content, so it slides off screen; the Flutter bar needs nothing.
   final bool obscured;
+
+  /// Always render the Flutter floating pill, even on iOS 26. Used for
+  /// scaled in-app previews such as the v5 experience prompt sheet.
+  final bool forceFlutter;
 
   /// Replaces the platform check in tests.
   @visibleForTesting
@@ -52,7 +57,7 @@ class V5NavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = _Slot.showing(selectedIndex);
-    if (isNative) {
+    if (isNative && !forceFlutter) {
       return MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(platformBrightness: Brightness.light),

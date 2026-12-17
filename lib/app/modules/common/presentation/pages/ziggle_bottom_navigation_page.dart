@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:gist_chatbot_flutter/gist_chatbot_flutter.dart';
+import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/common/presentation/extensions/toast.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/ui_mode.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_experience_sheet.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_tabs.dart';
 import 'package:ziggle/app/modules/common/presentation/widgets/ziggle_navigation_bar.dart';
 import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
+import 'package:ziggle/app/modules/user/data/repositories/hive_setting_repository.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/user_bloc.dart';
 import 'package:ziggle/app/router.gr.dart';
 import 'package:ziggle/app/values/palette.dart';
@@ -36,10 +41,46 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
   AnalyticsEvent _currentEvent = _events.first;
   GistChatbot? _chatbot;
   bool _chatbotOpen = false;
+  bool _v5PromptChecked = false;
 
   /// Bumped whenever the chatbot is reset, so an open that is still waiting
   /// for the bar to slide away does not resume under a different account.
   int _chatbotSession = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_maybeShowV5ExperiencePrompt());
+    });
+  }
+
+  Future<void> _maybeShowV5ExperiencePrompt() async {
+    if (_v5PromptChecked || !mounted) return;
+    _v5PromptChecked = true;
+
+    final settings = sl.maybeGet<HiveSettingRepository>();
+    if (settings == null || settings.v5PromptShown) return;
+
+    if (_useV5) {
+      unawaited(_markV5PromptShown(settings));
+      return;
+    }
+
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+
+    unawaited(_markV5PromptShown(settings));
+    final tryV5 = await showV5ExperienceSheet(context);
+    if (tryV5 == true && mounted) {
+      await UiMode.change(context, true);
+    }
+  }
+
+  Future<void> _markV5PromptShown(HiveSettingRepository settings) async {
+    try {
+      await settings.setV5PromptShown(true);
+    } catch (_) {}
+  }
 
   @override
   void didPopNext() => AnalyticsRepository.pageView(_currentEvent);

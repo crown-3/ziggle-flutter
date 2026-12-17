@@ -20,8 +20,18 @@ class HiveSettingRepository
 
   bool get useV5 => _data.useV5;
 
-  Future<void> setUseV5(bool enabled) =>
-      _box.put(_boxKey, _data.copyWith(useV5: enabled));
+  Future<void> setUseV5(bool enabled) => _box.put(
+    _boxKey,
+    _data.copyWith(
+      useV5: enabled,
+      v5PromptShown: enabled ? true : _data.v5PromptShown,
+    ),
+  );
+
+  bool get v5PromptShown => _data.v5PromptShown;
+
+  Future<void> setV5PromptShown(bool shown) =>
+      _box.put(_boxKey, _data.copyWith(v5PromptShown: shown));
 
   @override
   Future<Language?> getLanguage() async {

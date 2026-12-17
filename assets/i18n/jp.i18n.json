@@ -81,7 +81,19 @@
     "notificationOff": "通知はオフです",
     "newUiHint": "フィード、タブバー、お知らせ作成画面に新しいデザインを適用します",
     "termsOfService": "利用規約",
-    "team": "学生会情報局 インフォチーム"
+    "team": "学生会情報局 インフォチーム",
+    "prompt": {
+      "badge": "NEW",
+      "title": "新しいUIを試してみませんか？",
+      "description": "フィード、タブバー、お知らせ作成画面が新しくなります。\n設定からいつでも以前の画面に戻せます。",
+      "highlightWrite": "新しくなったお知らせ作成",
+      "highlightBookmark": "ブックマークタブで保存したお知らせをまとめて表示",
+      "tryNow": "新しいUIを試す",
+      "later": "あとにする",
+      "previewAuthor": "インフォチーム",
+      "previewTitle": "2026年春学期 新規メンバー募集のご案内",
+      "previewBody": "GISTのキャンパスライフをより良くする新しいメンバーを募集しています。"
+    }
   },
   "navigation": {
     "home": "ホーム",

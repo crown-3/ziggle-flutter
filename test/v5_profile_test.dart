@@ -95,7 +95,15 @@ class _SettingRepository extends Fake implements HiveSettingRepository {
   @override
   bool useV5 = true;
   @override
-  Future<void> setUseV5(bool enabled) async => useV5 = enabled;
+  bool v5PromptShown = true;
+  @override
+  Future<void> setUseV5(bool enabled) async {
+    useV5 = enabled;
+    if (enabled) v5PromptShown = true;
+  }
+
+  @override
+  Future<void> setV5PromptShown(bool shown) async => v5PromptShown = shown;
 }
 
 class _WebAuth extends Fake
