@@ -75,7 +75,8 @@ class V5SurveyRepository extends ChangeNotifier {
     await _save(next);
   }
 
-  /// Records a distinct notice detail opened in v5 (capped at 5 stored IDs).
+  /// Records a distinct notice detail opened in v5 (capped at
+  /// [V5SurveyConfig.maxTrackedDetailIds] stored IDs).
   Future<void> recordViewedDetail(int noticeId) async {
     final current = _data;
     if (current.viewedDetailIds.length >= V5SurveyConfig.maxTrackedDetailIds) {

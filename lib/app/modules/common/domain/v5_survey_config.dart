@@ -55,12 +55,12 @@ enum V5OverallChoice {
 
 /// Centralized thresholds and limits for the v5 feedback surveys.
 abstract final class V5SurveyConfig {
-  static const homeMinElapsed = Duration(days: 7);
-  static const homeMinActiveDays = 3;
-  static const homeMinViewedDetails = 5;
-  static const maxTrackedDetailIds = 5;
+  static const homeMinElapsed = Duration(days: 4);
+  static const homeMinActiveDays = 2;
+  static const homeMinViewedDetails = 3;
+  static const maxTrackedDetailIds = 3;
   static const writeMinPublishedNotices = 1;
-  static const dismissCooldown = Duration(days: 7);
+  static const dismissCooldown = Duration(days: 4);
   static const maxDismissCount = 2;
   static const maxCommentLength = 200;
 }

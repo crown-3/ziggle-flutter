@@ -62,88 +62,115 @@ void main() {
 
     V5SurveySnapshot eligibleHomeBase() => V5SurveySnapshot(
       v5FirstEnabledAt: t0,
-      v5ActiveDays: 3,
-      viewedDetailIds: const [1, 2, 3, 4, 5],
+      v5ActiveDays: 2,
+      viewedDetailIds: const [1, 2, 3],
     );
 
-    test('v5_home elapsed time boundary: 6 days vs 7 days', () {
+    test('v5_home elapsed time boundary: 3 days vs 4 days', () {
       final state = eligibleHomeBase();
-      final day6 = t0.add(const Duration(days: 6, hours: 23, minutes: 59));
-      final day7 = t0.add(const Duration(days: 7));
+      final day3 = t0.add(const Duration(days: 3, hours: 23, minutes: 59));
+      final day4 = t0.add(const Duration(days: 4));
 
       expect(
-        V5SurveyPolicy.activeBanner(state, useV5: true, now: day6),
+        V5SurveyPolicy.activeBanner(state, useV5: true, now: day3),
         isNull,
       );
       expect(
-        V5SurveyPolicy.activeBanner(state, useV5: true, now: day7),
+        V5SurveyPolicy.activeBanner(state, useV5: true, now: day4),
         V5SurveyType.home,
       );
     });
 
-    test('v5_home active days boundary: 2 days vs 3 days', () {
-      final day7 = t0.add(const Duration(days: 7));
-      final twoDays = V5SurveySnapshot(
+    test('v5_home active days boundary: 1 day vs 2 days', () {
+      final day4 = t0.add(const Duration(days: 4));
+      final oneDay = V5SurveySnapshot(
+        v5FirstEnabledAt: t0,
+        v5ActiveDays: 1,
+        viewedDetailIds: const [1, 2, 3],
+      );
+      final twoDays = eligibleHomeBase();
+
+      expect(
+        V5SurveyPolicy.activeBanner(oneDay, useV5: true, now: day4),
+        isNull,
+      );
+      expect(
+        V5SurveyPolicy.activeBanner(twoDays, useV5: true, now: day4),
+        V5SurveyType.home,
+      );
+    });
+
+    test('v5_home viewed details boundary: 2 vs 3 distinct ids (and compatible with stored 5 ids)', () {
+      final day4 = t0.add(const Duration(days: 4));
+      final twoDetails = V5SurveySnapshot(
+        v5FirstEnabledAt: t0,
+        v5ActiveDays: 2,
+        viewedDetailIds: const [1, 2],
+      );
+      final threeDetails = eligibleHomeBase();
+      final legacyFiveDetails = V5SurveySnapshot(
         v5FirstEnabledAt: t0,
         v5ActiveDays: 2,
         viewedDetailIds: const [1, 2, 3, 4, 5],
       );
-      final threeDays = eligibleHomeBase();
 
       expect(
-        V5SurveyPolicy.activeBanner(twoDays, useV5: true, now: day7),
+        V5SurveyPolicy.activeBanner(twoDetails, useV5: true, now: day4),
         isNull,
       );
       expect(
-        V5SurveyPolicy.activeBanner(threeDays, useV5: true, now: day7),
+        V5SurveyPolicy.activeBanner(threeDetails, useV5: true, now: day4),
+        V5SurveyType.home,
+      );
+      expect(
+        V5SurveyPolicy.activeBanner(legacyFiveDetails, useV5: true, now: day4),
         V5SurveyType.home,
       );
     });
 
-    test('v5_home viewed details boundary: 4 vs 5 distinct ids', () {
-      final day7 = t0.add(const Duration(days: 7));
-      final fourDetails = V5SurveySnapshot(
-        v5FirstEnabledAt: t0,
-        v5ActiveDays: 3,
-        viewedDetailIds: const [1, 2, 3, 4],
-      );
-      final fiveDetails = eligibleHomeBase();
-
-      expect(
-        V5SurveyPolicy.activeBanner(fourDetails, useV5: true, now: day7),
-        isNull,
-      );
-      expect(
-        V5SurveyPolicy.activeBanner(fiveDetails, useV5: true, now: day7),
-        V5SurveyType.home,
-      );
-    });
-
-    test('dismiss cooldown boundary: 6 days vs 7 days after 1st dismiss', () {
+    test('dismiss cooldown boundary: 3 days vs 4 days after 1st dismiss (home & write)', () {
       final dismissedAt = DateTime(2026, 12, 10, 12, 0);
-      final state = V5SurveySnapshot(
+      final homeState = V5SurveySnapshot(
         v5FirstEnabledAt: t0,
-        v5ActiveDays: 5,
-        viewedDetailIds: const [1, 2, 3, 4, 5],
+        v5ActiveDays: 4,
+        viewedDetailIds: const [1, 2, 3],
         homeDismissCount: 1,
         homeLastDismissedAt: dismissedAt,
         lastBannerActionDate: V5SurveyPolicy.localDateKey(dismissedAt),
       );
-
-      final day6 = dismissedAt.add(
-        const Duration(days: 6, hours: 23, minutes: 59),
+      final writeState = V5SurveySnapshot(
+        v5FirstEnabledAt: t0,
+        v5ActiveDays: 1,
+        publishedNoticeCount: 1,
+        writeDismissCount: 1,
+        writeLastDismissedAt: dismissedAt,
+        lastBannerActionDate: V5SurveyPolicy.localDateKey(dismissedAt),
       );
-      final day7 = dismissedAt.add(const Duration(days: 7));
+
+      final day3 = dismissedAt.add(
+        const Duration(days: 3, hours: 23, minutes: 59),
+      );
+      final day4 = dismissedAt.add(const Duration(days: 4));
 
       expect(
-        V5SurveyPolicy.activeBanner(state, useV5: true, now: day6),
+        V5SurveyPolicy.activeBanner(homeState, useV5: true, now: day3),
         isNull,
       );
       expect(
-        V5SurveyPolicy.activeBanner(state, useV5: true, now: day7),
+        V5SurveyPolicy.activeBanner(homeState, useV5: true, now: day4),
         V5SurveyType.home,
       );
-      expect(V5SurveyPolicy.bannerShowCount(state, V5SurveyType.home), 2);
+      expect(V5SurveyPolicy.bannerShowCount(homeState, V5SurveyType.home), 2);
+
+      expect(
+        V5SurveyPolicy.activeBanner(writeState, useV5: true, now: day3),
+        isNull,
+      );
+      expect(
+        V5SurveyPolicy.activeBanner(writeState, useV5: true, now: day4),
+        V5SurveyType.write,
+      );
+      expect(V5SurveyPolicy.bannerShowCount(writeState, V5SurveyType.write), 2);
     });
 
     test('2 dismissals permanently hide the banner even after 30 days', () {
@@ -283,7 +310,7 @@ void main() {
       await dir.delete(recursive: true);
     });
 
-    test('records v5 session once per local day, caps detail ids at 5, and persists', () async {
+    test('records v5 session once per local day, caps detail ids at 3, and persists', () async {
       // Legacy mode does not record session.
       await repo.recordV5Session(useV5: false);
       expect(repo.snapshot.v5FirstEnabledAt, isNull);
@@ -305,11 +332,11 @@ void main() {
       expect(repo.snapshot.v5FirstEnabledAt, DateTime(2026, 12, 1, 10, 0));
       expect(repo.snapshot.v5ActiveDays, 2);
 
-      // Distinct detail ids capped at 5.
-      for (final id in [10, 10, 11, 12, 13, 14, 15, 16]) {
+      // Distinct detail ids capped at 3.
+      for (final id in [10, 10, 11, 12, 13, 14]) {
         await repo.recordViewedDetail(id);
       }
-      expect(repo.snapshot.viewedDetailIds, [10, 11, 12, 13, 14]);
+      expect(repo.snapshot.viewedDetailIds, [10, 11, 12]);
 
       // Publish counter increments and persists across reopen.
       await repo.recordPublishedNotice();
@@ -322,7 +349,7 @@ void main() {
 
       expect(repo.snapshot.v5FirstEnabledAt, DateTime(2026, 12, 1, 10, 0));
       expect(repo.snapshot.v5ActiveDays, 2);
-      expect(repo.snapshot.viewedDetailIds, [10, 11, 12, 13, 14]);
+      expect(repo.snapshot.viewedDetailIds, [10, 11, 12]);
       expect(repo.snapshot.publishedNoticeCount, 1);
     });
 
