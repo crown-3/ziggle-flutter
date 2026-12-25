@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,6 +21,7 @@ import 'package:ziggle/app/modules/notices/presentation/bloc/notice_bloc.dart';
 import 'package:ziggle/app/modules/notices/presentation/widgets/language_toggle.dart';
 import 'package:ziggle/app/modules/notices/presentation/widgets/notice_body.dart';
 import 'package:ziggle/app/modules/notices/presentation/widgets/notice_image_viewer.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/user_bloc.dart';
 import 'package:ziggle/gen/assets.gen.dart';
 import 'package:ziggle/gen/strings.g.dart';
@@ -38,6 +41,14 @@ class V5DetailPage extends StatefulWidget {
 class _V5DetailPageState extends State<V5DetailPage>
     with AutoRouteAwareStateMixin<V5DetailPage> {
   final _contentKey = GlobalKey<_V5DetailContentState>();
+  int? _recordedDetailId;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordDetailIfNeeded(context.read<NoticeBloc>().state.entity);
+  }
+
   @override
   void didPush() => _track();
 
@@ -51,6 +62,16 @@ class _V5DetailPageState extends State<V5DetailPage>
     final notice = context.read<NoticeBloc>().state.entity;
     if (notice != null) {
       AnalyticsRepository.pageView(AnalyticsEvent.notice(notice.id));
+      _recordDetailIfNeeded(notice);
+    }
+  }
+
+  void _recordDetailIfNeeded(NoticeEntity? notice) {
+    if (notice == null || _recordedDetailId == notice.id) return;
+    _recordedDetailId = notice.id;
+    final repo = sl.maybeGet<V5SurveyRepository>();
+    if (repo != null) {
+      unawaited(repo.recordViewedDetail(notice.id));
     }
   }
 
@@ -59,12 +80,15 @@ class _V5DetailPageState extends State<V5DetailPage>
     final notice = context.select((NoticeBloc bloc) => bloc.state.entity);
     final userId = context.select((UserBloc bloc) => bloc.state.user?.uuid);
     return BlocListener<NoticeBloc, NoticeState>(
-      listenWhen: (_, state) =>
-          state.isDeleted || (state.mapOrNull(error: (_) => true) ?? false),
+      listenWhen: (previous, current) =>
+          previous.entity?.id != current.entity?.id ||
+          current.isDeleted ||
+          (current.mapOrNull(error: (_) => true) ?? false),
       listener: (context, state) {
+        _recordDetailIfNeeded(state.entity);
         if (state.isDeleted) {
           context.router.maybePop();
-        } else {
+        } else if (state.mapOrNull(error: (_) => true) ?? false) {
           V5Haptics.error();
         }
       },

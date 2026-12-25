@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/common/presentation/extensions/toast.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_style.dart';
@@ -8,6 +11,7 @@ import 'package:ziggle/app/modules/core/domain/enums/language.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_write_draft_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
 import 'package:ziggle/app/modules/notices/presentation/bloc/notice_write_bloc.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/presentation/v5/v5_menu.dart';
 import 'package:ziggle/app/router.gr.dart';
 import 'package:ziggle/gen/assets.gen.dart';
@@ -52,6 +56,10 @@ class V5OptionsPage extends StatelessWidget {
       listener: (context, state) => state.mapOrNull<void>(
         done: (value) {
           V5Haptics.success();
+          final survey = sl.maybeGet<V5SurveyRepository>();
+          if (survey != null) {
+            unawaited(survey.recordPublishedNotice());
+          }
           context.router.root.replace(
             SingleNoticeShellRoute(notice: value.notice),
           );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ziggle/app/di/locator.dart';
@@ -7,6 +9,7 @@ import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/enums/event_type.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/user/data/repositories/hive_setting_repository.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/router.dart';
 import 'package:ziggle/app/router.gr.dart';
 import 'package:ziggle/gen/strings.g.dart';
@@ -41,6 +44,14 @@ abstract final class UiMode {
         source: source.code,
       ),
     );
+    final survey = sl.maybeGet<V5SurveyRepository>();
+    if (enabled) {
+      if (survey != null) {
+        unawaited(survey.recordV5Session(useV5: true));
+      }
+    } else if (source == UiModeChangeSource.profile) {
+      survey?.scheduleRevertPromptIfNeeded();
+    }
     if (!context.mounted) return;
     final root = context.router.root;
     if (enabled && root is AppRouter) {
