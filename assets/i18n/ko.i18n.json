@@ -65,6 +65,14 @@
     "bookmarkHint": "공지 카드의 북마크 버튼을 누르면 여기에 모여요",
     "noWrittenNotices": "아직 쓴 공지가 없어요",
     "writtenNoticesHint": "작성 탭에서 첫 공지를 올려 보세요",
+    "promo": {
+      "potgName": "팟쥐",
+      "potgTitle": "택시 같이 탈 사람을 모아요",
+      "potgDesc": "시간과 목적지가 맞는 택시팟을 찾아요",
+      "bbosongName": "뽀송",
+      "bbosongTitle": "세탁실, 가기 전에 확인해요",
+      "bbosongDesc": "빈 세탁기와 건조기를 미리 볼 수 있어요"
+    },
     "search": "공지 검색",
     "searchHint": "검색 키워드를 입력해 보세요",
     "noResults": "‘$query’에 대한 검색 결과가 없어요",

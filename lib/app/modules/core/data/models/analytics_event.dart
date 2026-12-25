@@ -180,6 +180,16 @@ sealed class AnalyticsEvent with _$AnalyticsEvent {
     required String submissionId,
   }) = _SurveyCompleted;
 
+  // v5 공지 상세 홍보 배너(팟쥐·뽀송) 이벤트
+  const factory AnalyticsEvent.v5PromoBannerImpression({
+    required String service,
+    @JsonKey(name: 'notice_id') required int noticeId,
+  }) = _V5PromoBannerImpression;
+  const factory AnalyticsEvent.v5PromoBannerClick({
+    required String service,
+    @JsonKey(name: 'notice_id') required int noticeId,
+  }) = _V5PromoBannerClick;
+
   Map<String, Object> get parameters {
     final json = toJson();
     json.remove('runtimeType');

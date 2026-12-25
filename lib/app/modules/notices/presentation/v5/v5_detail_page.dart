@@ -30,6 +30,7 @@ import 'v5_additional_notices.dart';
 import 'v5_author_menu.dart';
 import 'v5_detail_actions.dart';
 import 'v5_pinned_deadline.dart';
+import 'v5_promo_banner.dart';
 
 class V5DetailPage extends StatefulWidget {
   const V5DetailPage({super.key});
@@ -133,6 +134,9 @@ class V5DetailContent extends StatefulWidget {
 class _V5DetailContentState extends State<V5DetailContent> {
   final _scroll = ScrollController();
   final _language = Language.getCurrentLanguage();
+  late final V5PromoService? _promoService = widget.preview
+      ? null
+      : V5PromoBanner.nextService();
   bool _loading = false;
   final _localized = <Language, NoticeEntity>{};
   Language? _selected;
@@ -351,7 +355,19 @@ class _V5DetailContentState extends State<V5DetailContent> {
               ),
             ),
             V5AdditionalNotices(notice: text, language: lang),
-            const SliverToBoxAdapter(child: SizedBox(height: 9)),
+            if (_promoService case final service?)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 9, 18, 18),
+                sliver: SliverToBoxAdapter(
+                  child: V5PromoBanner(
+                    service: service,
+                    noticeId: notice.id,
+                    scrollController: _scroll,
+                  ),
+                ),
+              )
+            else
+              const SliverToBoxAdapter(child: SizedBox(height: 9)),
           ],
         ),
       ),

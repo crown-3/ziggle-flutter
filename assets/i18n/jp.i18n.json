@@ -65,6 +65,14 @@
     "bookmarkHint": "お知らせのブックマークボタンを押すと、ここに表示されます",
     "noWrittenNotices": "まだ投稿したお知らせがありません",
     "writtenNoticesHint": "作成タブから最初のお知らせを投稿してみてください",
+    "promo": {
+      "potgName": "팟쥐",
+      "potgTitle": "タクシーの相乗り相手を探せます",
+      "potgDesc": "時間と目的地が合うタクシーポットを見つけよう",
+      "bbosongName": "뽀송",
+      "bbosongTitle": "行く前にランドリーを確認",
+      "bbosongDesc": "空いている洗濯機と乾燥機を事前に見られます"
+    },
     "search": "お知らせを検索",
     "searchHint": "キーワードを入力してください",
     "noResults": "「$query」の検索結果はありません",

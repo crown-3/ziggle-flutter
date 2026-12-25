@@ -65,6 +65,14 @@
     "bookmarkHint": "Tap the bookmark button on a notice to save it here.",
     "noWrittenNotices": "No notices written yet",
     "writtenNoticesHint": "Post your first notice from the Write tab.",
+    "promo": {
+      "potgName": "Pot-G",
+      "potgTitle": "Find people to share a taxi",
+      "potgDesc": "Match a taxi pool by time and destination",
+      "bbosongName": "Bbosong",
+      "bbosongTitle": "Check the laundry room first",
+      "bbosongDesc": "See available washers and dryers in advance"
+    },
     "search": "Search notices",
     "searchHint": "Enter a search term",
     "noResults": "No results for “$query”",
