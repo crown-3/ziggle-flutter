@@ -130,12 +130,13 @@ class _Toggle extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) => _ToggleRenderBox(
-        activeColor,
-        inactiveColor,
-        trackColor,
-        thumbColor,
-        position,
-      );
+    activeColor,
+    inactiveColor,
+    trackColor,
+    thumbColor,
+    position,
+    DefaultTextStyle.of(context).style.fontFamily,
+  );
 }
 
 class _ToggleRenderBox extends RenderShiftedBox {
@@ -174,18 +175,21 @@ class _ToggleRenderBox extends RenderShiftedBox {
     markNeedsPaint();
   }
 
-  static TextPainter _makeTextPainter(String text, Color color) => TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            color: color,
-            fontSize: 16,
-            leadingDistribution: TextLeadingDistribution.even,
-            height: 1,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      );
+  final String? _fontFamily;
+
+  TextPainter _makeTextPainter(String text, Color color) => TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontFamily: _fontFamily,
+        color: color,
+        fontSize: 16,
+        leadingDistribution: TextLeadingDistribution.even,
+        height: 1,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  );
 
   late final _englishPainter = _makeTextPainter('English', inactiveColor);
   late final _koreanPainter = _makeTextPainter('한국어', inactiveColor);
@@ -196,6 +200,7 @@ class _ToggleRenderBox extends RenderShiftedBox {
     this._trackColor,
     this._thumbColor,
     this._position,
+    this._fontFamily,
   ) : super(null);
 
   void _paintTrack(Canvas canvas, Rect rect) {
