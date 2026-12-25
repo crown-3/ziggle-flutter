@@ -753,14 +753,18 @@ class _FakeRepo extends Fake
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) async {
     if ((offset ?? 0) > 0) return NoticeListEntity(total: 0, list: const []);
-    final list = switch (type) {
-      NoticeType.recruit => _notices
-          .where((n) => n.category == NoticeCategory.recruit)
-          .toList(),
+    final byCategory = switch (type) {
+      NoticeType.recruit => _notices.where(
+        (n) => n.category == NoticeCategory.recruit,
+      ),
       _ => _notices,
     };
+    final list = byCategory
+        .where((n) => authorId == null || n.author.uuid == authorId)
+        .toList();
     return NoticeListEntity(total: list.length, list: list);
   }
 
