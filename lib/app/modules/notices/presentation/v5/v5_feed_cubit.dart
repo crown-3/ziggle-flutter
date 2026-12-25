@@ -150,6 +150,18 @@ class V5FeedCubit extends Cubit<V5FeedState> {
               );
         final page = await cursor.nextPage();
         if (isClosed || request != _requests[tab]) return;
+        for (final entry in request.bookmarks.entries) {
+          cursor.updateBuffered(
+            entry.key,
+            (n) => n.copyWith(isBookmarked: entry.value),
+          );
+        }
+        for (final entry in request.reactions.entries) {
+          cursor.updateBuffered(
+            entry.key,
+            (n) => n.copyWith(reactions: entry.value),
+          );
+        }
         _academicCursor = cursor;
         final items = {
           if (more)
@@ -222,6 +234,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
 
   Future<void> _applyBookmark(int id, bool saved) async {
     if (isClosed) return;
+    _academicCursor?.updateBuffered(id, (n) => n.copyWith(isBookmarked: saved));
     for (final tab in const [V5List.feed, V5List.written]) {
       _requests[tab]?.bookmarks[id] = saved;
       _update(tab, id, (n) => n.copyWith(isBookmarked: saved));
@@ -265,6 +278,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
 
   void _applyReactions(int id, List<NoticeReactionEntity> reactions) {
     if (isClosed) return;
+    _academicCursor?.updateBuffered(id, (n) => n.copyWith(reactions: reactions));
     for (final tab in V5List.values) {
       _requests[tab]?.reactions[id] = reactions;
       _update(tab, id, (n) => n.copyWith(reactions: reactions));
@@ -351,6 +365,11 @@ class _AcademicHouseCursor {
     _house.clone(),
     Set<int>.of(_emittedIds),
   );
+
+  void updateBuffered(int id, NoticeEntity Function(NoticeEntity) change) {
+    _academic.updateBuffered(id, change);
+    _house.updateBuffered(id, change);
+  }
 
   Future<({List<NoticeEntity> items, bool hasMore, int estimatedTotal})>
   nextPage({int pageSize = _pageSize}) async {
@@ -466,6 +485,24 @@ class _FeedStream {
     exhausted: exhausted,
     buffer: Queue<NoticeEntity>.of(buffer),
   );
+
+  void updateBuffered(int id, NoticeEntity Function(NoticeEntity) change) {
+    if (buffer.isEmpty) return;
+    var changed = false;
+    final updated = <NoticeEntity>[];
+    for (final item in buffer) {
+      if (item.id == id) {
+        updated.add(change(item));
+        changed = true;
+      } else {
+        updated.add(item);
+      }
+    }
+    if (!changed) return;
+    buffer
+      ..clear()
+      ..addAll(updated);
+  }
 
   Future<void> fetchNext(int limit) async {
     if (exhausted) return;

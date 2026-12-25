@@ -606,6 +606,56 @@ void main() {
         expect(flakyCubit.state.feed.notices.last.id, 289);
       },
     );
+
+    test(
+      'bookmark and reaction updates apply to notices buffered for later academic pages',
+      () async {
+        final base = DateTime(2026, 12, 25, 12);
+        final academicItems = [
+          for (var i = 0; i < 10; i++)
+            noticeItem(
+              id: 400 - i,
+              createdAt: base.subtract(Duration(minutes: i)),
+              authorUuid: otherUuid,
+              category: NoticeCategory.academic,
+            ),
+        ];
+        // Older House Union notice buffered during page 1, emitted on page 2.
+        final bufferedHouse = noticeItem(
+          id: 500,
+          createdAt: base.subtract(const Duration(minutes: 30)),
+          authorUuid: houseUuid,
+          authorName: '하우스연합회',
+          category: NoticeCategory.etc,
+        ).copyWith(isBookmarked: true);
+
+        final bufferedRepo = _AcademicMergeRepo(
+          academic: academicItems,
+          house: [bufferedHouse],
+        );
+        final bufferedCubit = V5FeedCubit(
+          bufferedRepo,
+          houseUnionAuthorId: houseUuid,
+        );
+        addTearDown(bufferedCubit.close);
+
+        await bufferedCubit.select(NoticeType.academic);
+        expect(bufferedCubit.state.feed.notices.map((n) => n.id), isNot(contains(500)));
+
+        // Simulate bookmark removal and fire reaction change from another screen.
+        V5FeedCubit.notifyBookmark(500, false);
+        final reacted = bufferedHouse.addReaction(NoticeReaction.like);
+        V5FeedCubit.notifyReactions(500, reacted.reactions);
+        await Future<void>.delayed(Duration.zero);
+
+        await bufferedCubit.load(V5List.feed, more: true);
+        final emitted = bufferedCubit.state.feed.notices.firstWhere(
+          (n) => n.id == 500,
+        );
+        expect(emitted.isBookmarked, isFalse);
+        expect(emitted.likes, 1);
+      },
+    );
   });
 }
 
