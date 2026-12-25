@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,9 @@ import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/common/presentation/extensions/toast.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_style.dart';
+import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/enums/language.dart';
+import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_write_draft_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
 import 'package:ziggle/app/modules/notices/presentation/bloc/notice_write_bloc.dart';
@@ -28,7 +31,19 @@ class V5OptionsPage extends StatelessWidget {
     BuildContext context,
     NoticeWriteDraftEntity draft,
   ) async {
-    final confirmed = await showV5Sheet<bool>(context, child: _Summary(draft));
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      barrierColor: const Color(0x66000000),
+      showDragHandle: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => V5PublishConfirmSheet(draft: draft),
+    );
     if (confirmed != true || !context.mounted) return;
     final bloc = context.read<NoticeWriteBloc>();
     if (bloc.state.isLoading || !bloc.state.draft.isValid) return;
@@ -369,12 +384,47 @@ class _Trigger extends StatelessWidget {
   );
 }
 
-class _Summary extends StatelessWidget {
-  const _Summary(this.draft);
+class V5PublishConfirmSheet extends StatefulWidget {
+  const V5PublishConfirmSheet({super.key, required this.draft});
+
   final NoticeWriteDraftEntity draft;
+
+  @override
+  State<V5PublishConfirmSheet> createState() => _V5PublishConfirmSheetState();
+}
+
+class _V5PublishConfirmSheetState extends State<V5PublishConfirmSheet> {
+  bool _notification = false;
+  bool _edit = false;
+  bool _urgent = false;
+
+  bool get _allChecked => _notification && _edit && _urgent;
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsRepository.pageView(const AnalyticsEvent.writeConfigPublish());
+  }
+
+  void _toggle(String type, bool next, VoidCallback update) {
+    V5Haptics.selection();
+    AnalyticsRepository.click(
+      AnalyticsEvent.writeConfigPublishAgree(next ? 'on' : 'off', type),
+    );
+    setState(update);
+  }
+
+  void _upload() {
+    if (!_allChecked) return;
+    AnalyticsRepository.click(const AnalyticsEvent.writeConfigPublishUpload());
+    Navigator.pop(context, true);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final draft = widget.draft;
     final t = context.t.v5.compose;
+    final consent = context.t.notice.write.consent;
     final due = draft.deadline;
     final days = due?.difference(DateTime.now()).inDays;
     final date = due == null
@@ -385,79 +435,233 @@ class _Summary extends StatelessWidget {
               ? 'D-Day'
               : 'D-$days'}';
     final english = draft.bodies.containsKey(Language.en);
-    return Column(
-      spacing: 16,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(t.publishPrompt, style: V5.title20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: V5.gray50,
-            borderRadius: BorderRadius.circular(15),
+    final bottomPadding = math.max(34.0, MediaQuery.paddingOf(context).bottom);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: V5.gray300,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
           ),
-          child: Column(
-            spacing: 12,
-            children: [
-              for (final (label, value, ai) in [
-                (
-                  context.t.notice.write.category,
-                  draft.type!.getName(context),
-                  false,
-                ),
-                (t.due, date, false),
-                (
-                  t.language,
-                  english ? '한국어 · English' : '한국어',
-                  draft.aiTranslated,
-                ),
-                (
-                  t.tags,
-                  draft.tags.isEmpty
-                      ? t.none
-                      : draft.tags.map((v) => '#$v').join(' '),
-                  false,
-                ),
-              ])
-                Row(
-                  spacing: 6,
-                  children: [
-                    SizedBox(
-                      width: 56,
-                      child: Text(
-                        label,
-                        style: V5.caption13.copyWith(color: V5.gray500),
-                      ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(t.publishPrompt, style: V5.title20),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: V5.gray50,
+                      borderRadius: BorderRadius.circular(15),
                     ),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 6,
-                          children: [
-                            if (ai) const V5Badge(),
-                            Flexible(
-                              child: Text(
-                                value,
-                                style: V5.label14,
-                                textAlign: TextAlign.end,
+                    child: Column(
+                      spacing: 12,
+                      children: [
+                        for (final (label, value, ai) in [
+                          (
+                            context.t.notice.write.category,
+                            draft.type!.getName(context),
+                            false,
+                          ),
+                          (t.due, date, false),
+                          (
+                            t.language,
+                            english ? '한국어 · English' : '한국어',
+                            draft.aiTranslated,
+                          ),
+                          (
+                            t.tags,
+                            draft.tags.isEmpty
+                                ? t.none
+                                : draft.tags.map((v) => '#$v').join(' '),
+                            false,
+                          ),
+                        ])
+                          Row(
+                            spacing: 6,
+                            children: [
+                              SizedBox(
+                                width: 56,
+                                child: Text(
+                                  label,
+                                  style: V5.caption13.copyWith(
+                                    color: V5.gray500,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 6,
+                                    children: [
+                                      if (ai) const V5Badge(),
+                                      Flexible(
+                                        child: Text(
+                                          value,
+                                          style: V5.label14,
+                                          textAlign: TextAlign.end,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    consent.title.replaceAll('\n', ' '),
+                    style: V5.label14Bold,
+                  ),
+                  const SizedBox(height: 10),
+                  _ConsentCheckCard(
+                    identifier: 'write.consent.notification',
+                    title: consent.notification.title,
+                    description: consent.notification.description,
+                    checked: _notification,
+                    onTap: () => _toggle(
+                      'notification',
+                      !_notification,
+                      () => _notification = !_notification,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _ConsentCheckCard(
+                    identifier: 'write.consent.edit',
+                    title: consent.edit.title,
+                    description: consent.edit.description,
+                    checked: _edit,
+                    onTap: () =>
+                        _toggle('edit', !_edit, () => _edit = !_edit),
+                  ),
+                  const SizedBox(height: 8),
+                  _ConsentCheckCard(
+                    identifier: 'write.consent.urgent',
+                    title: consent.urgent.title,
+                    description: consent.urgent.description,
+                    checked: _urgent,
+                    onTap: () =>
+                        _toggle('urgent', !_urgent, () => _urgent = !_urgent),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding),
+            child: Semantics(
+              identifier: 'write.consent.upload',
+              child: V5SheetActions(
+                label: t.publish,
+                onConfirm: _allChecked ? _upload : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConsentCheckCard extends StatelessWidget {
+  const _ConsentCheckCard({
+    required this.identifier,
+    required this.title,
+    required this.description,
+    required this.checked,
+    required this.onTap,
+  });
+
+  final String identifier;
+  final String title;
+  final String description;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        identifier: identifier,
+        button: true,
+        checked: checked,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: V5.gray50,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: checked ? V5.gray900 : Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                      border: checked
+                          ? null
+                          : Border.all(color: V5.gray300, width: 1.5),
+                    ),
+                    child: checked
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
                 ),
-            ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(title, style: V5.button15.copyWith(height: 1.4)),
+                      Text(
+                        description,
+                        style: V5.caption13.copyWith(color: V5.gray600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        V5SheetActions(
-          label: t.publish,
-          onConfirm: () => Navigator.pop(context, true),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -13,7 +13,9 @@ import 'package:ziggle/app/modules/common/presentation/v5/v5_button.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_dialog.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_toast.dart';
 import 'package:ziggle/app/modules/common/presentation/widgets/route_entrance.dart';
+import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/data/repositories/mock_analytics_repository.dart';
+import 'package:ziggle/app/modules/core/domain/enums/event_type.dart';
 import 'package:ziggle/app/modules/core/domain/enums/language.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/notices/data/models/author_model.dart';
@@ -35,20 +37,43 @@ import 'package:ziggle/app/modules/notices/presentation/bloc/notice_write_bloc.d
 import 'package:ziggle/app/modules/notices/presentation/bloc/tag_bloc.dart';
 import 'package:ziggle/app/modules/notices/presentation/pages/notice_write_body_page.dart';
 import 'package:ziggle/app/modules/notices/presentation/v5/write/v5_compose_page.dart';
+import 'package:ziggle/app/modules/notices/presentation/v5/write/v5_options_page.dart';
 import 'package:ziggle/app/modules/notices/presentation/widgets/notice_body.dart';
 import 'package:ziggle/app/modules/user/data/repositories/hive_setting_repository.dart';
+import 'package:ziggle/app/modules/user/domain/entities/user_entity.dart';
 import 'package:ziggle/app/modules/user/domain/repositories/user_repository.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/user_bloc.dart';
 import 'package:ziggle/app/router.dart';
 import 'package:ziggle/app/router.gr.dart';
 import 'package:ziggle/gen/strings.g.dart';
 
+class _RecordingAnalytics extends MockAnalyticsRepository {
+  final logged = <(EventType, AnalyticsEvent)>[];
+
+  @override
+  void logEvent(EventType type, AnalyticsEvent event) {
+    logged.add((type, event));
+    super.logEvent(type, event);
+  }
+}
+
 class _Settings extends Fake implements HiveSettingRepository {
   @override
   bool useV5 = true;
 }
 
-class _Users extends Fake implements UserRepository {}
+class _Users extends Fake implements UserRepository {
+  @override
+  Stream<UserEntity?> get me => Stream.value(
+    UserEntity(
+      uuid: 'u1',
+      name: '작성자',
+      email: 'author@gist.ac.kr',
+      studentId: '20260001',
+      consent: DateTime(2026),
+    ),
+  );
+}
 
 class _Repository extends Fake
     implements
@@ -199,6 +224,7 @@ void main() {
   late _Repository repo;
   late _Settings settings;
   late _Router router;
+  late _RecordingAnalytics analytics;
   setUpAll(() async {
     await initializeDateFormatting();
     await LocaleSettings.setLocale(AppLocale.ko);
@@ -212,8 +238,9 @@ void main() {
     repo = _Repository();
     settings = _Settings();
     router = _Router();
+    analytics = _RecordingAnalytics();
     sl
-      ..registerSingleton<AnalyticsRepository>(MockAnalyticsRepository())
+      ..registerSingleton<AnalyticsRepository>(analytics)
       ..registerSingleton<HiveSettingRepository>(settings)
       ..registerFactory(() => NoticeWriteBloc(repo, repo))
       ..registerFactory(() => AiBloc(repo))
@@ -232,7 +259,10 @@ void main() {
       TranslationProvider(
         child: MultiBlocProvider(
           providers: [
-            BlocProvider(create: (_) => UserBloc(_Users(), sl())),
+            BlocProvider(
+              create: (_) =>
+                  UserBloc(_Users(), sl())..add(const UserEvent.init()),
+            ),
             BlocProvider(
               create: (_) => NoticeBloc(repo, sl(), initial: repo.notice),
             ),
@@ -270,8 +300,20 @@ void main() {
 
   Future<void> tap(WidgetTester tester, String label) async {
     await tester.pump();
-    await tester.tap(find.text(label).last);
+    final finder = find.text(label).last;
+    await tester.ensureVisible(finder);
+    await tester.tap(finder);
     await tester.pumpAndSettle();
+  }
+
+  Future<void> checkAllConsents(WidgetTester tester) async {
+    for (final title in [
+      '알림은 공지 게시 15분 후에 발송됩니다.',
+      '수정은 알림 발송 전에만 가능합니다.',
+      '긴급한 공지의 경우 작성자 설정에서 즉시 알림을 발송하실 수 있습니다.',
+    ]) {
+      await tap(tester, title);
+    }
   }
 
   Future<void> typeBody(WidgetTester tester, String text) async {
@@ -336,6 +378,7 @@ void main() {
       await tap(tester, '다음');
       await tap(tester, '모집');
       await tap(tester, '발행하기');
+      await checkAllConsents(tester);
       await tap(tester, '발행하기');
       expect(repo.requests, hasLength(2));
       expect(repo.requests.last, contains('write recruit [] 제목 <p>본문</p>'));
@@ -369,6 +412,7 @@ void main() {
       await tap(tester, '취소');
       expect(repo.requests, isEmpty);
       await tap(tester, '발행하기');
+      await checkAllConsents(tester);
       await tap(tester, '발행하기');
       expect(repo.requests, [
         'write recruit [인포팀] 제목 <p>본문</p>',
@@ -670,6 +714,163 @@ void main() {
         'additional 42 연장 안내',
       ]);
       expect(find.text('Home'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'v5 publish confirm sheet requires all 3 consents, resets on reopen, logs analytics, and blocks unconsented paths',
+    (tester) async {
+      repo.saved = draft;
+      await open(tester);
+      await tap(tester, '다음');
+      await tap(tester, '모집');
+
+      // Visit preview and come back: must not publish without consent.
+      await tap(tester, '미리보기');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(repo.requests, isEmpty);
+
+      analytics.logged.clear();
+      await tap(tester, '발행하기');
+      expect(find.byType(V5PublishConfirmSheet), findsOneWidget);
+      expect(
+        analytics.logged.where(
+          (e) => e.$1 == EventType.pageview && e.$2.name == 'write_config_publish',
+        ),
+        hasLength(1),
+      );
+
+      V5Button sheetPublishButton() => tester.widget<V5Button>(
+        find.descendant(
+          of: find.byType(V5PublishConfirmSheet),
+          matching: find.widgetWithText(V5Button, '발행하기'),
+        ),
+      );
+
+      // Initially disabled; tapping does not publish.
+      expect(sheetPublishButton().onPressed, isNull);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(V5PublishConfirmSheet),
+          matching: find.text('발행하기'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.requests, isEmpty);
+
+      // 1 checked -> still disabled.
+      await tap(tester, '알림은 공지 게시 15분 후에 발송됩니다.');
+      expect(sheetPublishButton().onPressed, isNull);
+
+      // 2 checked -> still disabled.
+      await tap(tester, '수정은 알림 발송 전에만 가능합니다.');
+      expect(sheetPublishButton().onPressed, isNull);
+
+      // Swipe down on the drag handle to dismiss -> no publish and checkboxes reset on reopen.
+      await tester.dragFrom(
+        tester.getRect(find.byType(V5PublishConfirmSheet)).topCenter +
+            const Offset(0, 12),
+        const Offset(0, 500),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(V5PublishConfirmSheet), findsNothing);
+      expect(repo.requests, isEmpty);
+
+      // Reopen -> all 3 reset to unchecked.
+      await tap(tester, '발행하기');
+      expect(sheetPublishButton().onPressed, isNull);
+
+      // Check all 3 -> enabled.
+      await checkAllConsents(tester);
+      expect(sheetPublishButton().onPressed, isNotNull);
+
+      // Uncheck 1 -> disabled again.
+      await tap(tester, '수정은 알림 발송 전에만 가능합니다.');
+      expect(sheetPublishButton().onPressed, isNull);
+      expect(
+        analytics.logged.any(
+          (e) =>
+              e.$1 == EventType.click &&
+              e.$2.name == 'write_config_publish_agree' &&
+              e.$2.parameters['value'] == 'off' &&
+              e.$2.parameters['type'] == 'edit',
+        ),
+        isTrue,
+      );
+
+      // Re-check -> enabled, tap 발행하기 -> logs upload and publishes.
+      await tap(tester, '수정은 알림 발송 전에만 가능합니다.');
+      expect(sheetPublishButton().onPressed, isNotNull);
+      await tap(tester, '발행하기');
+      expect(
+        analytics.logged.where(
+          (e) =>
+              e.$1 == EventType.click &&
+              e.$2.name == 'write_config_publish_upload',
+        ),
+        hasLength(1),
+      );
+      expect(repo.requests, ['write recruit [] 제목 <p>본문</p>']);
+    },
+  );
+
+  testWidgets(
+    'v5 publish confirm sheet keeps buttons visible with no overflow at 320x568 and 1.5x text scale',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: TextButton(
+                    onPressed: () => showModalBottomSheet<bool>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      backgroundColor: Colors.white,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                      ),
+                      builder: (_) => V5PublishConfirmSheet(
+                        draft: NoticeWriteDraftEntity(
+                          titles: const {Language.ko: '제목'},
+                          bodies: const {Language.ko: '<p>본문</p>'},
+                          type: NoticeType.recruit,
+                          tags: const ['인포팀', '모집'],
+                        ),
+                      ),
+                    ),
+                    child: const Text('OPEN'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OPEN'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final cancelRect = tester.getRect(find.text('취소'));
+      final publishRect = tester.getRect(find.text('발행하기'));
+      expect(cancelRect.bottom, lessThanOrEqualTo(568));
+      expect(publishRect.bottom, lessThanOrEqualTo(568));
+      expect(publishRect.top, greaterThanOrEqualTo(0));
     },
   );
 }
