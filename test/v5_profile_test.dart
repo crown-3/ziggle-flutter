@@ -59,6 +59,9 @@ import 'package:ziggle/app/router.gr.dart';
 import 'package:ziggle/gen/strings.g.dart';
 
 class _UserRepository implements UserRepository {
+  bool failWithdraw = false;
+  int withdrawCalls = 0;
+
   @override
   Stream<UserEntity?> get me => const Stream.empty();
   @override
@@ -66,11 +69,15 @@ class _UserRepository implements UserRepository {
   @override
   Future<void> consent() async {}
   @override
-  Future<void> withdraw() async {}
+  Future<void> withdraw() async {
+    withdrawCalls++;
+    if (failWithdraw) throw StateError('network error');
+  }
 }
 
 class _UserBloc extends UserBloc {
-  _UserBloc() : super(_UserRepository(), MockAnalyticsRepository());
+  _UserBloc(this.repo) : super(repo, MockAnalyticsRepository());
+  final _UserRepository repo;
   void changeUser(UserEntity? user) => emit(UserState.done(user));
 }
 
@@ -251,7 +258,7 @@ void main() {
       ..registerSingleton<HiveSettingRepository>(settings);
     // Created and closed outside the widget test's fake-async zone: inside
     // it, Bloc.close never completes and the test hangs.
-    userBloc = _UserBloc()
+    userBloc = _UserBloc(_UserRepository())
       ..changeUser(
         UserEntity(
           uuid: 'preview-user',
@@ -692,6 +699,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(authRepository.logouts, 1);
     expect(find.text(FeedRoute.name), findsOneWidget);
+  });
+
+  testWidgets('V5WithdrawPage resets loading on failure and permits retry', (
+    tester,
+  ) async {
+    addTearDown(V5Toast.dismiss);
+    userBloc.repo.failWithdraw = true;
+    await pump(tester, const V5WithdrawPage());
+
+    await tester.tap(find.text('탈퇴하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(V5Dialog), matching: find.text('탈퇴하기')),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(userBloc.repo.withdrawCalls, 1);
+    expect(authRepository.logouts, 0);
+    expect(find.byType(V5WithdrawPage), findsOneWidget);
+    expect(find.text(t.v5.saveFailed), findsOneWidget);
+
+    // Retry now succeeds cleanly.
+    userBloc.repo.failWithdraw = false;
+    await tester.tap(find.text('탈퇴하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(V5Dialog), matching: find.text('탈퇴하기')),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(userBloc.repo.withdrawCalls, 2);
+    expect(authRepository.logouts, 1);
+    expect(find.text(FeedRoute.name), findsOneWidget);
+
+    // Drain toast timer cleanly.
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('V5SettingPage opens V5PackagesPage and V5PackageLicensesPage instead of legacy pages', (

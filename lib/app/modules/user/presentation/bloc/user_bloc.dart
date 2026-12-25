@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,10 +36,19 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       await _repository.refetchMe();
     }, transformer: droppable());
     on<_Withdraw>((event, emit) async {
-      await _repository.withdraw();
-      // `initial`로 되돌리면 라우터 가드가 "아직 확인 전"으로 보고 이동을 막는다.
-      // 탈퇴는 조회가 끝난 상태이므로 프로필만 비운다.
-      emit(const _Done(null));
+      try {
+        await _repository.withdraw();
+        // `initial`로 되돌리면 라우터 가드가 "아직 확인 전"으로 보고 이동을 막는다.
+        // 탈퇴는 조회가 끝난 상태이므로 프로필만 비운다.
+        emit(const _Done(null));
+        event.result?.complete();
+      } catch (error, stackTrace) {
+        if (event.result case final result?) {
+          if (!result.isCompleted) result.completeError(error, stackTrace);
+        } else {
+          rethrow;
+        }
+      }
     }, transformer: droppable());
   }
 
@@ -50,7 +61,7 @@ sealed class UserEvent with _$UserEvent {
   const factory UserEvent.init() = _Init;
   const factory UserEvent.fetch() = _Fetch;
   const factory UserEvent.consent() = _Consent;
-  const factory UserEvent.withdraw() = _Withdraw;
+  const factory UserEvent.withdraw({Completer<void>? result}) = _Withdraw;
 }
 
 @freezed

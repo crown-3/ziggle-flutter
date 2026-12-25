@@ -292,6 +292,90 @@ void main() {
     expect(find.byType(V5PromoBanner), findsNothing);
   });
 
+  testWidgets('grows cleanly at 200% text scale and logs impression after horizontal route entrance', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(393, 852) * 3
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2.0),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    PageRouteBuilder<void>(
+                      transitionDuration: const Duration(milliseconds: 300),
+                      pageBuilder: (_, _, _) => const Scaffold(
+                        body: Padding(
+                          padding: EdgeInsets.all(18),
+                          child: V5PromoBanner(
+                            service: V5PromoService.potg,
+                            noticeId: 99,
+                          ),
+                        ),
+                      ),
+                      transitionsBuilder: (_, animation, _, child) =>
+                          SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(1, 0),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                    ),
+                  );
+                },
+                child: const Text('PUSH'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('PUSH'));
+    await tester.pump();
+    // On the initial offstage build frame, no impression is logged.
+    expect(
+      analytics.logged.where((e) => e.$2.name == 'v5_promo_banner_impression'),
+      isEmpty,
+    );
+    // Mid-transition (16ms/300ms), the route is still sliding in from the right,
+    // so no impression is logged yet.
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      analytics.logged.where((e) => e.$2.name == 'v5_promo_banner_impression'),
+      isEmpty,
+    );
+
+    // Once the entrance animation finishes, impression fires once with zero overflow.
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(V5PromoBanner)).height,
+      greaterThan(96),
+    );
+    expect(find.text('팟쥐'), findsOneWidget);
+    expect(find.text('택시 같이 탈 사람을 모아요'), findsOneWidget);
+    expect(find.text('시간과 목적지가 맞는 택시팟을 찾아요'), findsOneWidget);
+    expect(
+      analytics.logged.where((e) => e.$2.name == 'v5_promo_banner_impression'),
+      hasLength(1),
+    );
+  });
+
   test('all four locales define v5.promo strings', () async {
     for (final locale in AppLocale.values) {
       final p = (await locale.build()).v5.promo;

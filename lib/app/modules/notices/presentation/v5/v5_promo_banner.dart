@@ -104,6 +104,8 @@ class _V5PromoBannerState extends State<V5PromoBanner> {
 
   ScrollableState? _scrollable;
   ScrollPosition? _innerPosition;
+  ModalRoute<dynamic>? _route;
+  Animation<double>? _routeAnimation;
   Size _screenSize = Size.zero;
   bool _impressionLogged = false;
   bool _checkScheduled = false;
@@ -126,6 +128,22 @@ class _V5PromoBannerState extends State<V5PromoBanner> {
         _innerPosition = position;
         _innerPosition?.addListener(_scheduleVisibilityCheck);
       }
+      _route = ModalRoute.of(context);
+      final routeAnimation = _route?.animation;
+      if (_routeAnimation != routeAnimation) {
+        _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
+        _routeAnimation = routeAnimation;
+        // Always listen even if status is currently `completed`: ModalRoute
+        // swaps its ProxyAnimation to kAlwaysCompleteAnimation during the
+        // initial hero pre-flight build before switching to `forward`.
+        _routeAnimation?.addStatusListener(_onRouteAnimationStatus);
+      }
+      _scheduleVisibilityCheck();
+    }
+  }
+
+  void _onRouteAnimationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
       _scheduleVisibilityCheck();
     }
   }
@@ -139,12 +157,18 @@ class _V5PromoBannerState extends State<V5PromoBanner> {
         widget.scrollController?.addListener(_scheduleVisibilityCheck);
       }
     }
+    if (!_impressionLogged) {
+      _scheduleVisibilityCheck();
+    }
   }
 
   void _detachScrollListeners() {
     widget.scrollController?.removeListener(_scheduleVisibilityCheck);
     _innerPosition?.removeListener(_scheduleVisibilityCheck);
     _innerPosition = null;
+    _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
+    _routeAnimation = null;
+    _route = null;
     _scrollable = null;
   }
 
@@ -159,6 +183,13 @@ class _V5PromoBannerState extends State<V5PromoBanner> {
 
   void _checkVisibility() {
     if (_impressionLogged || !mounted) return;
+    if (_route != null && (_route!.offstage || !_route!.isCurrent)) {
+      return;
+    }
+    if (_routeAnimation != null &&
+        _routeAnimation!.status != AnimationStatus.completed) {
+      return;
+    }
     final renderObject = context.findRenderObject();
     if (renderObject is! RenderBox ||
         !renderObject.hasSize ||
@@ -176,7 +207,8 @@ class _V5PromoBannerState extends State<V5PromoBanner> {
       );
     }
     final visible = rect.intersect(viewport);
-    if (visible.width <= 0 || visible.height < renderObject.size.height * 0.5) {
+    if (visible.width < renderObject.size.width * 0.5 ||
+        visible.height < renderObject.size.height * 0.5) {
       return;
     }
 
@@ -228,105 +260,116 @@ class _V5PromoBannerState extends State<V5PromoBanner> {
       identifier: 'v5.promo.${widget.service.code}',
       button: true,
       label: '$serviceName $title $description',
-      child: ZigglePressable(
-        onPressed: _onTap,
-        haptic: false,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: 96,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(15),
-            child: ColoredBox(
-              color: bgColor,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (isPotg)
-                    Positioned(
-                      right: 20,
-                      top: 16,
-                      width: 86,
-                      height: 100.62,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: Assets.images.v5.promo.potgFace.svg(
-                              width: 86,
-                              height: 100.62,
-                              fit: BoxFit.fill,
-                            ),
-                          ),
-                          Positioned(
-                            left: 0,
-                            top: 0,
-                            width: 86,
-                            height: 100.5,
-                            child: Assets.images.v5.promo.potgCharacter.image(
-                              width: 86,
-                              height: 100.5,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Positioned(
-                      right: 17,
-                      top: 10,
-                      width: 92,
-                      height: 92,
-                      child: Assets.images.v5.promo.bbosongLogo.svg(
-                        width: 92,
-                        height: 92,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  Align(
+      child: NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _scheduleVisibilityCheck();
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(
+          child: ZigglePressable(
+            onPressed: _onTap,
+            haptic: false,
+            behavior: HitTestBehavior.opaque,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 96),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: ColoredBox(
+                  color: bgColor,
+                  child: Stack(
                     alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(18, 0.5, rightPadding, 0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            serviceName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: V5.label14Bold.copyWith(
-                              color: accentColor,
-                              height: 1.5,
-                              letterSpacing: -0.14,
-                            ),
+                    children: [
+                      if (isPotg)
+                        Positioned(
+                          right: 20,
+                          top: 16,
+                          width: 86,
+                          height: 100.62,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: Assets.images.v5.promo.potgFace.svg(
+                                  width: 86,
+                                  height: 100.62,
+                                  fit: BoxFit.fill,
+                                ),
+                              ),
+                              Positioned(
+                                left: 0,
+                                top: 0,
+                                width: 86,
+                                height: 100.5,
+                                child: Assets.images.v5.promo.potgCharacter
+                                    .image(
+                                      width: 86,
+                                      height: 100.5,
+                                      fit: BoxFit.cover,
+                                    ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: V5.label16Semi.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: V5.gray900,
-                              height: 1.5,
-                              letterSpacing: -0.16,
-                            ),
+                        )
+                      else
+                        Positioned(
+                          right: 17,
+                          top: 10,
+                          width: 92,
+                          height: 92,
+                          child: Assets.images.v5.promo.bbosongLogo.svg(
+                            width: 92,
+                            height: 92,
+                            fit: BoxFit.contain,
                           ),
-                          Text(
-                            description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: V5.caption13.copyWith(
-                              color: V5.gray600,
-                              height: 1.5,
-                              letterSpacing: -0.13,
+                        ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          18,
+                          13.75,
+                          rightPadding,
+                          13.25,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            Text(
+                              serviceName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: V5.label14Bold.copyWith(
+                                color: accentColor,
+                                height: 1.5,
+                                letterSpacing: -0.14,
+                              ),
                             ),
-                          ),
-                        ],
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: V5.label16Semi.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: V5.gray900,
+                                height: 1.5,
+                                letterSpacing: -0.16,
+                              ),
+                            ),
+                            Text(
+                              description,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: V5.caption13.copyWith(
+                                color: V5.gray600,
+                                height: 1.5,
+                                letterSpacing: -0.13,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

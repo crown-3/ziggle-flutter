@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:ziggle/app/modules/common/presentation/extensions/toast.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_button.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_dialog.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_style.dart';
+import 'package:ziggle/app/modules/core/data/dio/status_code.dart';
 import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/enums/page_source.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
@@ -43,12 +47,20 @@ class _V5WithdrawPageState extends State<V5WithdrawPage> {
       final router = context.router;
       final bloc = context.read<UserBloc>();
       final authBloc = context.read<AuthBloc>();
-      final waiter = bloc.stream.firstWhere((state) => state.user == null);
-      bloc.add(const UserEvent.withdraw());
-      await waiter;
+      final result = Completer<void>();
+      bloc.add(UserEvent.withdraw(result: result));
+      await result.future;
       authBloc.add(const AuthEvent.logout(source: PageSource.withdraw));
       // guard의 영향을 받기 위해 feed route로 이동
       router.replaceAll([FeedRoute()]);
+    } catch (error) {
+      V5Haptics.error();
+      if (mounted) {
+        context.showToast(
+          context.t.v5.saveFailed,
+          statusCode: error.statusCode,
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
