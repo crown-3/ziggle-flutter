@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/common/domain/v5_survey_config.dart';
+import 'package:ziggle/app/modules/common/presentation/extensions/toast.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/ui_mode.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_dialog.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
@@ -160,6 +162,55 @@ class V5ProfilePage extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (!kReleaseMode) ...[
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Text(
+                      '개발용',
+                      style: V5.caption12.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: V5.gray500,
+                      ),
+                    ),
+                  ),
+                  V5MenuCard(
+                    rows: [
+                      V5MenuRow(
+                        icon: icons.feedback,
+                        title: '홈 설문 배너 바로 보기',
+                        trailing: const V5Chevron(),
+                        onTap: () async {
+                          V5Haptics.selection();
+                          final repo = sl.maybeGet<V5SurveyRepository>();
+                          if (repo == null) return;
+                          await repo.debugPrepareHomeBanner();
+                          if (!context.mounted) return;
+                          context.showToast(
+                            '홈의 전체 탭에서 배너를 확인하세요',
+                            type: ToastType.success,
+                          );
+                        },
+                      ),
+                      V5MenuRow(
+                        icon: icons.settings,
+                        title: '설문 기록 초기화',
+                        trailing: const V5Chevron(),
+                        onTap: () async {
+                          V5Haptics.selection();
+                          final repo = sl.maybeGet<V5SurveyRepository>();
+                          if (repo == null) return;
+                          await repo.debugResetAll(useV5: UiMode.useV5);
+                          if (!context.mounted) return;
+                          context.showToast(
+                            '설문 기록을 초기화했어요',
+                            type: ToastType.success,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

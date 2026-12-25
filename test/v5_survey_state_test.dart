@@ -415,5 +415,84 @@ void main() {
       repo.scheduleRevertPromptIfNeeded();
       expect(repo.consumePendingRevertPrompt(), isFalse);
     });
+
+    test('debugPrepareHomeBanner overrides home blockers while preserving write history & revertShown, and debugResetAll clears everything', () async {
+      // Seed worst-case state: 2 home dismissals, homeCompleted, same-day action,
+      // publishedNoticeCount=1, write history, and revertShown=true.
+      await repo.recordV5Session(useV5: true);
+      await repo.recordPublishedNotice();
+      await repo.recordBannerDismissed(V5SurveyType.write);
+      await repo.recordSurveyCompleted(V5SurveyType.write);
+      await repo.recordBannerDismissed(V5SurveyType.home);
+      await repo.recordBannerDismissed(V5SurveyType.home);
+      await repo.recordSurveyCompleted(V5SurveyType.home);
+      await repo.markRevertShown();
+
+      final writeDismissedAtBefore = repo.snapshot.writeLastDismissedAt;
+      expect(writeDismissedAtBefore, isNotNull);
+      expect(repo.snapshot.homeDismissCount, 2);
+      expect(repo.snapshot.homeCompleted, isTrue);
+      expect(repo.snapshot.lastBannerActionDate, isNotNull);
+      expect(repo.snapshot.publishedNoticeCount, 1);
+      expect(repo.snapshot.revertShown, isTrue);
+      expect(repo.activeBanner(useV5: true), isNull);
+
+      // 1) Prepare home banner immediately.
+      await repo.debugPrepareHomeBanner();
+
+      // Reopen Hive box to verify null fields were truly persisted as null.
+      await Hive.close();
+      repo = V5SurveyRepository.withClock(() => currentNow);
+      await repo.init();
+
+      expect(repo.activeBanner(useV5: true), V5SurveyType.home);
+      expect(
+        repo.snapshot.v5FirstEnabledAt,
+        currentNow.subtract(V5SurveyConfig.homeMinElapsed),
+      );
+      expect(repo.snapshot.v5ActiveDays, V5SurveyConfig.homeMinActiveDays);
+      expect(
+        repo.snapshot.viewedDetailIds,
+        hasLength(V5SurveyConfig.homeMinViewedDetails),
+      );
+      expect(repo.snapshot.viewedDetailIds.every((id) => id < 0), isTrue);
+      expect(repo.snapshot.publishedNoticeCount, 0);
+      expect(repo.snapshot.homeDismissCount, 0);
+      expect(repo.snapshot.homeLastDismissedAt, isNull);
+      expect(repo.snapshot.homeCompleted, isFalse);
+      expect(repo.snapshot.lastBannerActionDate, isNull);
+      // Preserved fields:
+      expect(repo.snapshot.writeDismissCount, 1);
+      expect(repo.snapshot.writeLastDismissedAt, writeDismissedAtBefore);
+      expect(repo.snapshot.writeCompleted, isTrue);
+      expect(repo.snapshot.revertShown, isTrue);
+
+      // 2) Reset all survey state while v5 is enabled.
+      currentNow = currentNow.add(const Duration(hours: 2));
+      await repo.debugResetAll(useV5: true);
+
+      await Hive.close();
+      repo = V5SurveyRepository.withClock(() => currentNow);
+      await repo.init();
+
+      expect(repo.activeBanner(useV5: true), isNull);
+      expect(repo.snapshot.revertShown, isFalse);
+      expect(repo.snapshot.v5FirstEnabledAt, currentNow);
+      expect(repo.snapshot.v5ActiveDays, 1);
+      expect(repo.snapshot.viewedDetailIds, isEmpty);
+      expect(repo.snapshot.publishedNoticeCount, 0);
+      expect(repo.snapshot.homeDismissCount, 0);
+      expect(repo.snapshot.homeLastDismissedAt, isNull);
+      expect(repo.snapshot.homeCompleted, isFalse);
+      expect(repo.snapshot.writeDismissCount, 0);
+      expect(repo.snapshot.writeLastDismissedAt, isNull);
+      expect(repo.snapshot.writeCompleted, isFalse);
+      expect(repo.snapshot.lastBannerActionDate, isNull);
+
+      // Reset while legacy UI is active leaves v5FirstEnabledAt null.
+      await repo.debugResetAll(useV5: false);
+      expect(repo.snapshot.v5FirstEnabledAt, isNull);
+      expect(repo.snapshot.v5ActiveDays, 0);
+    });
   });
 }

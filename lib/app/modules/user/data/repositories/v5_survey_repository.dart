@@ -163,6 +163,46 @@ class V5SurveyRepository extends ChangeNotifier {
     return true;
   }
 
+  /// Non-release helper: sets device survey state so the `v5_home` banner is
+  /// immediately eligible on the home 'All' tab while preserving write history
+  /// (except `publishedNoticeCount`) and `revertShown`.
+  Future<void> debugPrepareHomeBanner() async {
+    final currentNow = _now();
+    final current = _data;
+    final next = V5SurveyStateModel(
+      v5FirstEnabledAtMs: currentNow
+          .subtract(V5SurveyConfig.homeMinElapsed)
+          .millisecondsSinceEpoch,
+      v5ActiveDays: V5SurveyConfig.homeMinActiveDays,
+      v5LastActiveDate: V5SurveyPolicy.localDateKey(currentNow),
+      viewedDetailIds: List<int>.generate(
+        V5SurveyConfig.homeMinViewedDetails,
+        (i) => -(i + 1),
+      ),
+      publishedNoticeCount: 0,
+      homeDismissCount: 0,
+      homeLastDismissedAtMs: null,
+      homeCompleted: false,
+      writeDismissCount: current.writeDismissCount,
+      writeLastDismissedAtMs: current.writeLastDismissedAtMs,
+      writeCompleted: current.writeCompleted,
+      revertShown: current.revertShown,
+      lastBannerActionDate: null,
+    );
+    await _save(next);
+  }
+
+  /// Non-release helper: resets all persisted survey state (including
+  /// `revertShown`) to defaults and re-records the current v5 session when
+  /// [useV5] is enabled.
+  Future<void> debugResetAll({required bool useV5}) async {
+    _pendingRevertPrompt = false;
+    await _save(const V5SurveyStateModel());
+    if (useV5) {
+      await recordV5Session(useV5: true);
+    }
+  }
+
   V5SurveyType? activeBanner({required bool useV5}) =>
       V5SurveyPolicy.activeBanner(snapshot, useV5: useV5, now: _now());
 
