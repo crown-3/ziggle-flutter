@@ -40,7 +40,7 @@ class _V5WithdrawPageState extends State<V5WithdrawPage> {
       confirmLabel: t.actions.withdraw,
       danger: true,
     ).show(context);
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !mounted || _submitting) return;
 
     setState(() => _submitting = true);
     try {

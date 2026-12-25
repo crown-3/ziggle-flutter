@@ -122,6 +122,8 @@ class V5FeedCubit extends Cubit<V5FeedState> {
         (current.isLoading || current.notices.length >= current.total)) {
       return;
     }
+    // A silent refresh replacing a visible load owns its loading state too.
+    final suppressError = silent && !current.isLoading;
     final request = _requests[tab] = _PageRequest();
     final offset = more ? current.notices.length : 0;
     if (!silent) {
@@ -203,7 +205,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
         );
       }
     } catch (e) {
-      if (isClosed || request != _requests[tab] || silent) return;
+      if (isClosed || request != _requests[tab] || suppressError) return;
       final previous = _list(tab);
       _set(
         tab,

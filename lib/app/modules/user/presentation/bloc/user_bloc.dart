@@ -15,6 +15,7 @@ part 'user_bloc.freezed.dart';
 class UserBloc extends Bloc<UserEvent, UserState> {
   final UserRepository _repository;
   final AnalyticsRepository _analyticsRepository;
+  bool _withdrawInProgress = false;
 
   UserBloc(this._repository, this._analyticsRepository)
     : super(const _Initial()) {
@@ -36,6 +37,13 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       await _repository.refetchMe();
     }, transformer: droppable());
     on<_Withdraw>((event, emit) async {
+      if (_withdrawInProgress) {
+        event.result?.completeError(
+          StateError('A withdrawal is already in progress.'),
+        );
+        return;
+      }
+      _withdrawInProgress = true;
       try {
         await _repository.withdraw();
         // `initial`로 되돌리면 라우터 가드가 "아직 확인 전"으로 보고 이동을 막는다.
@@ -48,8 +56,10 @@ class UserBloc extends Bloc<UserEvent, UserState> {
         } else {
           rethrow;
         }
+      } finally {
+        _withdrawInProgress = false;
       }
-    }, transformer: droppable());
+    });
   }
 
   static UserEntity? userOrNull(BuildContext context) =>

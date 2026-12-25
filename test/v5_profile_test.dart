@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -61,6 +63,7 @@ import 'package:ziggle/gen/strings.g.dart';
 class _UserRepository implements UserRepository {
   bool failWithdraw = false;
   int withdrawCalls = 0;
+  Future<void>? pendingWithdraw;
 
   @override
   Stream<UserEntity?> get me => const Stream.empty();
@@ -71,6 +74,7 @@ class _UserRepository implements UserRepository {
   @override
   Future<void> withdraw() async {
     withdrawCalls++;
+    await pendingWithdraw;
     if (failWithdraw) throw StateError('network error');
   }
 }
@@ -667,6 +671,33 @@ void main() {
       expect(v5.noWrittenNotices, isNotEmpty);
       expect(v5.writtenNoticesHint, isNotEmpty);
     }
+  });
+
+  test('an overlapping withdrawal completes without a second API call', () async {
+    final request = Completer<void>();
+    final first = Completer<void>();
+    final duplicate = Completer<void>();
+    final duplicateOutcome = duplicate.future.then<Object?>(
+      (_) => null,
+      onError: (Object error) => error,
+    );
+    userBloc.repo.pendingWithdraw = request.future;
+    userBloc.add(UserEvent.withdraw(result: first));
+    try {
+      await Future<void>.delayed(Duration.zero);
+      expect(userBloc.repo.withdrawCalls, 1);
+      userBloc.add(UserEvent.withdraw(result: duplicate));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(duplicate.isCompleted, isTrue);
+      expect(await duplicateOutcome, isA<StateError>());
+      expect(userBloc.repo.withdrawCalls, 1);
+      expect(first.isCompleted, isFalse);
+    } finally {
+      request.complete();
+      await first.future;
+    }
+    expect(userBloc.state.user, isNull);
   });
 
   testWidgets('V5WithdrawPage opens from v5 profile, confirms via V5Dialog, and logs out to feed', (

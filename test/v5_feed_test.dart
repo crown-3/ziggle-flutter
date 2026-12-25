@@ -36,6 +36,7 @@ class _Repository extends Fake implements NoticeRepository {
     content: 'Welcome',
   );
   bool fail = false;
+  bool failList = false;
   bool waitForResponse = false;
   List<NoticeEntity>? saved;
 
@@ -50,6 +51,7 @@ class _Repository extends Fake implements NoticeRepository {
     String? authorId,
   }) async {
     calls.add((type, offset, search));
+    if (failList) throw StateError('offline');
     if (type == NoticeType.recruit || waitForResponse) return slow.future;
     final items = [
       if (search == null || notice.titles.current.contains(search)) notice,
@@ -116,6 +118,30 @@ void main() {
       (NoticeType.recruit, 0, null),
       (NoticeType.deadline, 0, null),
     ]);
+  });
+
+  test('a silent written refresh cannot strand a visible load', () async {
+    repo.waitForResponse = true;
+    final initial = cubit.load(V5List.written);
+    expect(cubit.state.written.isLoading, isTrue);
+
+    repo.waitForResponse = false;
+    repo.failList = true;
+    await cubit.load(V5List.written, silent: true);
+    repo.slow.complete(NoticeListEntity(total: 1, list: [repo.notice]));
+    await initial;
+
+    expect(cubit.state.written.isLoading, isFalse);
+    expect(cubit.state.written.mapOrNull(error: (_) => true), isTrue);
+
+    repo.failList = false;
+    await cubit.load(V5List.written);
+    expect(cubit.state.written.notices, [repo.notice]);
+
+    repo.failList = true;
+    final cached = cubit.state.written;
+    await cubit.load(V5List.written, silent: true);
+    expect(cubit.state.written, cached);
   });
 
   test(
