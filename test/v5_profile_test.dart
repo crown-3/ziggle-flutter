@@ -142,9 +142,9 @@ PageInfo _placeholder(String name) =>
     PageInfo(name, builder: (_) => Scaffold(body: Text(name)));
 
 class _Notices extends Fake implements NoticeRepository {
-  _Notices({this.items = const []});
+  _Notices({List<NoticeEntity> items = const []}) : items = [...items];
 
-  final List<NoticeEntity> items;
+  List<NoticeEntity> items;
   final requestedTypes = <NoticeType>[];
 
   @override
@@ -605,6 +605,16 @@ void main() {
       await tester.tap(find.text('내가 작성한 테스트 공지'));
       await tester.pumpAndSettle();
       expect(find.text(SingleNoticeShellRoute.name), findsOneWidget);
+
+      // Simulate deleting the notice on detail and popping back -> written list
+      // reloads on didPopNext and transitions to empty state.
+      notices.items = [];
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(V5WrittenNoticesPage), findsOneWidget);
+      expect(find.text('내가 작성한 테스트 공지'), findsNothing);
+      expect(find.text('아직 쓴 공지가 없어요'), findsOneWidget);
+      expect(notices.requestedTypes, [NoticeType.written, NoticeType.written]);
     },
   );
 

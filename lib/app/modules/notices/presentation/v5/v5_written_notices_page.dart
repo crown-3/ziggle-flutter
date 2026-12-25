@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,20 +26,30 @@ class V5WrittenNoticesPage extends StatefulWidget {
 
 class _V5WrittenNoticesPageState extends State<V5WrittenNoticesPage>
     with AutoRouteAwareStateMixin<V5WrittenNoticesPage> {
+  late final V5FeedCubit _cubit = V5FeedCubit(sl())..load(V5List.written);
+
+  @override
+  void dispose() {
+    unawaited(_cubit.close());
+    super.dispose();
+  }
+
   @override
   void didPush() =>
       AnalyticsRepository.pageView(AnalyticsEvent.list(NoticeType.written));
 
   @override
-  void didPopNext() =>
-      AnalyticsRepository.pageView(AnalyticsEvent.list(NoticeType.written));
+  void didPopNext() {
+    AnalyticsRepository.pageView(AnalyticsEvent.list(NoticeType.written));
+    unawaited(_cubit.load(V5List.written, silent: true));
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: BlocProvider(
-        create: (_) => V5FeedCubit(sl())..load(V5List.written),
+      child: BlocProvider.value(
+        value: _cubit,
         child: const Scaffold(
           backgroundColor: V5.gray50,
           body: Column(

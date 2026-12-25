@@ -104,7 +104,11 @@ class V5FeedCubit extends Cubit<V5FeedState> {
     await load(V5List.feed);
   }
 
-  Future<void> load(V5List tab, {bool more = false}) async {
+  Future<void> load(
+    V5List tab, {
+    bool more = false,
+    bool silent = false,
+  }) async {
     final current = _list(tab);
     if (more &&
         (current.isLoading || current.notices.length >= current.total)) {
@@ -112,10 +116,12 @@ class V5FeedCubit extends Cubit<V5FeedState> {
     }
     final request = _requests[tab] = _PageRequest();
     final offset = more ? current.notices.length : 0;
-    _set(
-      tab,
-      NoticeListState.loading(notices: current.notices, total: current.total),
-    );
+    if (!silent) {
+      _set(
+        tab,
+        NoticeListState.loading(notices: current.notices, total: current.total),
+      );
+    }
     try {
       final page = switch (tab) {
         V5List.bookmarks => await _repository.getBookmarks(offset: offset),
@@ -142,7 +148,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
         ),
       );
     } catch (e) {
-      if (isClosed || request != _requests[tab]) return;
+      if (isClosed || request != _requests[tab] || silent) return;
       final previous = _list(tab);
       _set(
         tab,
