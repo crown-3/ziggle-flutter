@@ -5,8 +5,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_flame_icon.dart';
+import 'package:ziggle/app/modules/core/domain/enums/api_channel.dart';
+import 'package:ziggle/app/modules/core/domain/enums/language.dart';
 import 'package:ziggle/app/modules/notices/data/models/author_model.dart';
+import 'package:ziggle/app/modules/notices/data/models/get_notices_query_model.dart';
 import 'package:ziggle/app/modules/notices/data/models/notice_model.dart';
+import 'package:ziggle/app/modules/notices/data/models/translate_model.dart';
+import 'package:ziggle/app/modules/notices/data/models/translation_result_model.dart';
+import 'package:ziggle/app/modules/notices/domain/entities/author_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_list_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_category.dart';
@@ -41,6 +47,7 @@ class _Repository extends Fake implements NoticeRepository {
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) async {
     calls.add((type, offset, search));
     if (type == NoticeType.recruit || waitForResponse) return slow.future;
@@ -310,4 +317,349 @@ void main() {
     expect(find.text('검색 키워드를 입력해 보세요'), findsOneWidget);
     expect(repo.calls.length, 2);
   });
+
+  group('API contracts & Academic + House Union merge', () {
+    const houseUuid = 'd4663f15-d7c8-4e31-926b-74cb4cedded0';
+    const otherUuid = '11111111-1111-4111-8111-111111111111';
+
+    NoticeEntity noticeItem({
+      required int id,
+      required DateTime createdAt,
+      required String authorUuid,
+      String authorName = '작성자',
+      NoticeCategory category = NoticeCategory.academic,
+    }) => NoticeEntity(
+      id: id,
+      views: 0,
+      langs: const [Language.ko],
+      deadline: null,
+      currentDeadline: null,
+      createdAt: createdAt,
+      deletedAt: null,
+      tags: const [],
+      titles: {Language.ko: 'Notice $id'},
+      contents: {Language.ko: 'Body $id'},
+      additionalContents: const [],
+      reactions: const [],
+      author: AuthorEntity(name: authorName, uuid: authorUuid),
+      images: const [],
+      documents: const [],
+      isReminded: false,
+      publishedAt: createdAt,
+      group: null,
+      category: category,
+      crawledUrl: null,
+      summary: null,
+    );
+
+    test('GetNoticesQueryModel serializes authorId as author-id and omits null', () {
+      final withAuthor = const GetNoticesQueryModel(
+        offset: 0,
+        limit: 10,
+        authorId: houseUuid,
+      ).toJson();
+      expect(withAuthor['author-id'], houseUuid);
+      expect(withAuthor.containsKey('authorId'), isFalse);
+
+      final withoutAuthor = const GetNoticesQueryModel(offset: 0).toJson();
+      expect(withoutAuthor.containsKey('author-id'), isFalse);
+    });
+
+    test('TranslateModel & TranslationResultModel match restored /ai/translate contract', () {
+      expect(
+        const TranslateModel(
+          text: '<p>공지</p>',
+          targetLang: Language.en,
+        ).toJson(),
+        {'text': '<p>공지</p>', 'targetLang': 'en'},
+      );
+      expect(
+        const TranslateModel(
+          text: '<p>Notice</p>',
+          targetLang: Language.ko,
+        ).toJson(),
+        {'text': '<p>Notice</p>', 'targetLang': 'ko'},
+      );
+      final parsed = TranslationResultModel.fromJson({
+        'text': '<p>Notice</p>',
+        'lang': 'en-US',
+      });
+      expect(parsed.text, '<p>Notice</p>');
+    });
+
+    test('ApiChannel defines prod House Union author UUID', () {
+      expect(ApiChannel.production.houseUnionAuthorId, houseUuid);
+      expect(ApiChannel.staging.houseUnionAuthorId, houseUuid);
+    });
+
+    test(
+      'academic tab merges ACADEMIC and House Union streams in parallel, deduplicates, and paginates newest-first',
+      () async {
+        final base = DateTime(2026, 12, 25, 12);
+        // 12 academic notices (ids 100..89, even minutes) + shared id 96
+        final academicItems = [
+          for (var i = 0; i < 12; i++)
+            noticeItem(
+              id: 100 - i,
+              createdAt: base.subtract(Duration(minutes: i * 2)),
+              authorUuid: (100 - i) == 96 ? houseUuid : otherUuid,
+              authorName: (100 - i) == 96 ? '하우스연합회' : '학사팀',
+              category: NoticeCategory.academic,
+            ),
+        ];
+        // 5 House Union notices: id 96 overlaps with academic, plus 4 non-academic interleaved
+        final houseItems = [
+          noticeItem(
+            id: 201,
+            createdAt: base.subtract(const Duration(minutes: 1)),
+            authorUuid: houseUuid,
+            authorName: '하우스연합회',
+            category: NoticeCategory.etc,
+          ),
+          noticeItem(
+            id: 202,
+            createdAt: base.subtract(const Duration(minutes: 3)),
+            authorUuid: houseUuid,
+            authorName: '하우스연합회',
+            category: NoticeCategory.event,
+          ),
+          // Duplicate of academic notice #96
+          noticeItem(
+            id: 96,
+            createdAt: base.subtract(const Duration(minutes: 8)),
+            authorUuid: houseUuid,
+            authorName: '하우스연합회',
+            category: NoticeCategory.academic,
+          ),
+          noticeItem(
+            id: 203,
+            createdAt: base.subtract(const Duration(minutes: 15)),
+            authorUuid: houseUuid,
+            authorName: '하우스연합회',
+            category: NoticeCategory.recruit,
+          ),
+          noticeItem(
+            id: 204,
+            createdAt: base.subtract(const Duration(minutes: 25)),
+            authorUuid: houseUuid,
+            authorName: '하우스연합회',
+            category: NoticeCategory.etc,
+          ),
+        ];
+
+        final mergedRepo = _AcademicMergeRepo(
+          academic: academicItems,
+          house: houseItems,
+        );
+        final mergedCubit = V5FeedCubit(
+          mergedRepo,
+          houseUnionAuthorId: houseUuid,
+        );
+        addTearDown(mergedCubit.close);
+
+        await mergedCubit.select(NoticeType.academic);
+        // Both streams were requested in parallel on page 1.
+        expect(mergedRepo.maxConcurrent, 2);
+        expect(mergedRepo.requestedAuthorIds, [houseUuid]);
+
+        final page1 = mergedCubit.state.feed.notices;
+        expect(page1, hasLength(10));
+        expect(page1.map((n) => n.id).toList(), [
+          100, // 0m
+          201, // 1m (house)
+          99, // 2m
+          202, // 3m (house)
+          98, // 4m
+          97, // 6m
+          96, // 8m (deduped)
+          95, // 10m
+          94, // 12m
+          93, // 14m
+        ]);
+        expect(mergedCubit.state.feed.total, greaterThan(10));
+
+        // Load page 2 via infinite scroll cursor.
+        await mergedCubit.load(V5List.feed, more: true);
+        final all = mergedCubit.state.feed.notices;
+        expect(all.map((n) => n.id).toList(), [
+          100,
+          201,
+          99,
+          202,
+          98,
+          97,
+          96,
+          95,
+          94,
+          93,
+          203, // 15m (house)
+          92, // 16m
+          91, // 18m
+          90, // 20m
+          89, // 22m
+          204, // 25m (house)
+        ]);
+        // Exhausted cleanly: total equals final unique count (12 + 5 - 1 = 16).
+        expect(mergedCubit.state.feed.total, 16);
+
+        // Further load-more is a no-op.
+        final callsBefore = mergedRepo.totalCalls;
+        await mergedCubit.load(V5List.feed, more: true);
+        expect(mergedRepo.totalCalls, callsBefore);
+      },
+    );
+
+    test(
+      'academic tab filters out unrelated authors if backend ignores author-id (prod v4.3.5 fallback)',
+      () async {
+        final base = DateTime(2026, 12, 25, 12);
+        final academicItems = [
+          noticeItem(
+            id: 10,
+            createdAt: base.subtract(const Duration(minutes: 2)),
+            authorUuid: otherUuid,
+            authorName: '학사팀',
+            category: NoticeCategory.academic,
+          ),
+        ];
+        // Simulate prod v4.3.5 ignoring `author-id`: returns mixed authors & huge total
+        final unfilteredAll = [
+          noticeItem(
+            id: 50,
+            createdAt: base,
+            authorUuid: otherUuid,
+            authorName: '일반작성자',
+            category: NoticeCategory.etc,
+          ),
+          noticeItem(
+            id: 51,
+            createdAt: base.subtract(const Duration(minutes: 1)),
+            authorUuid: houseUuid,
+            authorName: '하우스연합회',
+            category: NoticeCategory.etc,
+          ),
+          noticeItem(
+            id: 52,
+            createdAt: base.subtract(const Duration(minutes: 3)),
+            authorUuid: otherUuid,
+            authorName: '동아리',
+            category: NoticeCategory.recruit,
+          ),
+        ];
+
+        final fallbackRepo = _AcademicMergeRepo(
+          academic: academicItems,
+          house: unfilteredAll,
+          houseReportedTotal: 4251,
+        );
+        final fallbackCubit = V5FeedCubit(
+          fallbackRepo,
+          houseUnionAuthorId: houseUuid,
+        );
+        addTearDown(fallbackCubit.close);
+
+        await fallbackCubit.select(NoticeType.academic);
+        final notices = fallbackCubit.state.feed.notices;
+        // Keeps genuine House Union notice #51 + academic #10, excludes #50 and #52.
+        expect(notices.map((n) => n.id).toList(), [51, 10]);
+        // Does NOT think there are 4251 more unfiltered pages to fetch.
+        expect(fallbackCubit.state.feed.total, 2);
+      },
+    );
+
+    test(
+      'failed load-more preserves cursor state so retry loads remaining items without skipping',
+      () async {
+        final base = DateTime(2026, 12, 25, 12);
+        final academicItems = [
+          for (var i = 0; i < 12; i++)
+            noticeItem(
+              id: 300 - i,
+              createdAt: base.subtract(Duration(minutes: i)),
+              authorUuid: otherUuid,
+              category: NoticeCategory.academic,
+            ),
+        ];
+        final flakyRepo = _AcademicMergeRepo(
+          academic: academicItems,
+          house: const [],
+        );
+        final flakyCubit = V5FeedCubit(
+          flakyRepo,
+          houseUnionAuthorId: houseUuid,
+        );
+        addTearDown(flakyCubit.close);
+
+        await flakyCubit.select(NoticeType.academic);
+        expect(flakyCubit.state.feed.notices, hasLength(10));
+
+        flakyRepo.failNext = true;
+        await flakyCubit.load(V5List.feed, more: true);
+        expect(
+          flakyCubit.state.feed.mapOrNull(error: (_) => true),
+          isTrue,
+        );
+
+        flakyRepo.failNext = false;
+        await flakyCubit.load(V5List.feed, more: true);
+        expect(flakyCubit.state.feed.notices, hasLength(12));
+        expect(flakyCubit.state.feed.notices.last.id, 289);
+      },
+    );
+  });
+}
+
+class _AcademicMergeRepo extends Fake implements NoticeRepository {
+  _AcademicMergeRepo({
+    required this.academic,
+    required this.house,
+    this.houseReportedTotal,
+  });
+
+  final List<NoticeEntity> academic;
+  final List<NoticeEntity> house;
+  final int? houseReportedTotal;
+  final requestedAuthorIds = <String>[];
+  int totalCalls = 0;
+  int _inFlight = 0;
+  int maxConcurrent = 0;
+  bool failNext = false;
+
+  @override
+  Future<NoticeListEntity> getNotices({
+    int? offset,
+    int? limit,
+    String? search,
+    List<String> tags = const [],
+    NoticeType type = NoticeType.all,
+    String? groupId,
+    String? authorId,
+  }) async {
+    totalCalls++;
+    _inFlight++;
+    if (_inFlight > maxConcurrent) maxConcurrent = _inFlight;
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      if (failNext) {
+        throw StateError('transient failure');
+      }
+      final start = offset ?? 0;
+      final count = limit ?? 10;
+      if (authorId != null) {
+        requestedAuthorIds.add(authorId);
+        final slice = house.skip(start).take(count).toList();
+        return NoticeListEntity(
+          total: houseReportedTotal ?? house.length,
+          list: slice,
+        );
+      }
+      if (type == NoticeType.academic) {
+        final slice = academic.skip(start).take(count).toList();
+        return NoticeListEntity(total: academic.length, list: slice);
+      }
+      return NoticeListEntity(total: 0, list: const []);
+    } finally {
+      _inFlight--;
+    }
+  }
 }

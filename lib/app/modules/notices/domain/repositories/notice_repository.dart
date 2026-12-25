@@ -15,6 +15,7 @@ abstract class NoticeRepository {
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   });
 
   Future<NoticeEntity> getNotice(

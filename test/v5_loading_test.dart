@@ -45,6 +45,7 @@ class _SlowRepo extends Fake
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) => noticesCompleter.future;
 
   @override

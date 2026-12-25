@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ziggle/app/modules/core/data/dio/status_code.dart';
+import 'package:ziggle/app/modules/core/domain/enums/api_channel.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_entity.dart';
+import 'package:ziggle/app/modules/notices/domain/entities/notice_list_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_reaction_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_reaction.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
@@ -27,8 +30,10 @@ typedef V5ReactionChange = ({
 
 /// The two tabs share card changes, but have independent pagination.
 class V5FeedCubit extends Cubit<V5FeedState> {
-  V5FeedCubit(this._repository)
-    : super((
+  V5FeedCubit(this._repository, {String? houseUnionAuthorId})
+    : _houseUnionAuthorId =
+          houseUnionAuthorId ?? ApiChannel.byMode().houseUnionAuthorId,
+      super((
         category: NoticeType.all,
         feed: const NoticeListState.initial(),
         bookmarks: const NoticeListState.initial(),
@@ -65,11 +70,13 @@ class V5FeedCubit extends Cubit<V5FeedState> {
   }) => _reactionChanges.add((id: id, reactions: reactions, source: source));
 
   final NoticeRepository _repository;
+  final String _houseUnionAuthorId;
   late final StreamSubscription<V5BookmarkChange> _bookmarkSub;
   late final StreamSubscription<V5ReactionChange> _reactionSub;
   final _requests = <V5List, _PageRequest>{};
   final _savingBookmarks = <int>{};
   final _savingLikes = <int>{};
+  _AcademicHouseCursor? _academicCursor;
 
   @override
   Future<void> close() async {
@@ -95,6 +102,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
 
   Future<void> select(NoticeType category) async {
     if (category == state.category) return;
+    _academicCursor = null;
     emit((
       category: category,
       feed: const NoticeListState.initial(),
@@ -123,30 +131,65 @@ class V5FeedCubit extends Cubit<V5FeedState> {
       );
     }
     try {
-      final page = switch (tab) {
-        V5List.bookmarks => await _repository.getBookmarks(offset: offset),
-        V5List.written => await _repository.getNotices(
-          type: NoticeType.written,
-          offset: offset,
-        ),
-        V5List.feed => await _repository.getNotices(
-          type: state.category,
-          offset: offset,
-        ),
-      };
-      if (isClosed || request != _requests[tab]) return;
-      final items = {
-        if (more)
-          for (final n in _list(tab).notices) n.id: n,
-        for (final n in page.list) n.id: request.merge(n),
-      };
-      _set(
-        tab,
-        NoticeListState.loaded(
-          notices: items.values.toList(),
-          total: more && items.length == offset ? offset : page.total,
-        ),
-      );
+      if (tab == V5List.feed && state.category == NoticeType.academic) {
+        final cursor = more && _academicCursor != null
+            ? _academicCursor!.clone()
+            : _AcademicHouseCursor(
+                academic: (offset, limit) => _repository.getNotices(
+                  type: NoticeType.academic,
+                  offset: offset,
+                  limit: limit,
+                ),
+                house: (offset, limit) => _repository.getNotices(
+                  type: NoticeType.all,
+                  authorId: _houseUnionAuthorId,
+                  offset: offset,
+                  limit: limit,
+                ),
+                houseUnionAuthorId: _houseUnionAuthorId,
+              );
+        final page = await cursor.nextPage();
+        if (isClosed || request != _requests[tab]) return;
+        _academicCursor = cursor;
+        final items = {
+          if (more)
+            for (final n in _list(tab).notices) n.id: n,
+          for (final n in page.items) n.id: request.merge(n),
+        };
+        final notices = items.values.toList();
+        final stalled = more && notices.length == offset;
+        final total = !page.hasMore || stalled
+            ? notices.length
+            : (page.estimatedTotal > notices.length
+                  ? page.estimatedTotal
+                  : notices.length + 1);
+        _set(tab, NoticeListState.loaded(notices: notices, total: total));
+      } else {
+        final page = switch (tab) {
+          V5List.bookmarks => await _repository.getBookmarks(offset: offset),
+          V5List.written => await _repository.getNotices(
+            type: NoticeType.written,
+            offset: offset,
+          ),
+          V5List.feed => await _repository.getNotices(
+            type: state.category,
+            offset: offset,
+          ),
+        };
+        if (isClosed || request != _requests[tab]) return;
+        final items = {
+          if (more)
+            for (final n in _list(tab).notices) n.id: n,
+          for (final n in page.list) n.id: request.merge(n),
+        };
+        _set(
+          tab,
+          NoticeListState.loaded(
+            notices: items.values.toList(),
+            total: more && items.length == offset ? offset : page.total,
+          ),
+        );
+      }
     } catch (e) {
       if (isClosed || request != _requests[tab] || silent) return;
       final previous = _list(tab);
@@ -265,5 +308,187 @@ class _PageRequest {
     final fire = reactions[notice.id];
     if (saved == null && fire == null) return notice;
     return notice.copyWith(isBookmarked: saved, reactions: fire);
+  }
+}
+
+typedef _StreamFetcher = Future<NoticeListEntity> Function(
+  int offset,
+  int limit,
+);
+
+/// Merges two newest-first notice streams (`category=ACADEMIC` and
+/// `author-id=<houseUnionAuthorId>`) in parallel with per-stream lookahead
+/// buffers, cross-page ID deduplication, and defensive client-side author
+/// filtering for backends that do not yet support `author-id`.
+class _AcademicHouseCursor {
+  _AcademicHouseCursor({
+    required _StreamFetcher academic,
+    required _StreamFetcher house,
+    required String houseUnionAuthorId,
+  }) : _academic = _FeedStream(academic),
+       _house = _FeedStream(
+         house,
+         expectedAuthorId: houseUnionAuthorId,
+         exhausted: houseUnionAuthorId.isEmpty,
+       ),
+       _emittedIds = <int>{};
+
+  _AcademicHouseCursor._cloned(
+    this._academic,
+    this._house,
+    this._emittedIds,
+  );
+
+  static const _pageSize = 10;
+  static const _maxRefillRounds = 10;
+
+  final _FeedStream _academic;
+  final _FeedStream _house;
+  final Set<int> _emittedIds;
+
+  _AcademicHouseCursor clone() => _AcademicHouseCursor._cloned(
+    _academic.clone(),
+    _house.clone(),
+    Set<int>.of(_emittedIds),
+  );
+
+  Future<({List<NoticeEntity> items, bool hasMore, int estimatedTotal})>
+  nextPage({int pageSize = _pageSize}) async {
+    final result = <NoticeEntity>[];
+    for (var round = 0; round < _maxRefillRounds && result.length < pageSize; round++) {
+      _dropEmitted(_academic);
+      _dropEmitted(_house);
+
+      final needed = pageSize - result.length;
+      final fetchAcademic =
+          !_academic.exhausted && _academic.buffer.length < needed;
+      final fetchHouse = !_house.exhausted && _house.buffer.length < needed;
+
+      if (fetchAcademic && fetchHouse) {
+        await Future.wait([
+          _academic.fetchNext(pageSize),
+          _house.fetchNext(pageSize),
+        ]);
+      } else if (fetchAcademic) {
+        await _academic.fetchNext(pageSize);
+      } else if (fetchHouse) {
+        await _house.fetchNext(pageSize);
+      }
+
+      while (result.length < pageSize) {
+        _dropEmitted(_academic);
+        _dropEmitted(_house);
+        final a = _academic.buffer.isNotEmpty ? _academic.buffer.first : null;
+        final b = _house.buffer.isNotEmpty ? _house.buffer.first : null;
+        if (a == null && b == null) break;
+        // Wait to refill an unexhausted empty stream before emitting from the
+        // other stream so cross-page ordering stays strictly newest-first.
+        if ((a == null && !_academic.exhausted) ||
+            (b == null && !_house.exhausted)) {
+          break;
+        }
+        final NoticeEntity picked;
+        if (a != null && b != null) {
+          picked = _compareNewestFirst(a, b) <= 0
+              ? _academic.buffer.removeFirst()
+              : _house.buffer.removeFirst();
+        } else if (a != null) {
+          picked = _academic.buffer.removeFirst();
+        } else {
+          picked = _house.buffer.removeFirst();
+        }
+        if (_emittedIds.add(picked.id)) {
+          result.add(picked);
+        }
+      }
+
+      if (!_academic.hasMore && !_house.hasMore) break;
+    }
+
+    _dropEmitted(_academic);
+    _dropEmitted(_house);
+    final hasMore = _academic.hasMore || _house.hasMore;
+    final remaining = _academic.remainingEstimate + _house.remainingEstimate;
+    return (
+      items: result,
+      hasMore: hasMore,
+      estimatedTotal: hasMore
+          ? _emittedIds.length + (remaining > 0 ? remaining : 1)
+          : _emittedIds.length,
+    );
+  }
+
+  void _dropEmitted(_FeedStream stream) {
+    while (stream.buffer.isNotEmpty &&
+        _emittedIds.contains(stream.buffer.first.id)) {
+      stream.buffer.removeFirst();
+    }
+  }
+
+  static int _compareNewestFirst(NoticeEntity a, NoticeEntity b) {
+    final byDate = b.createdAt.compareTo(a.createdAt);
+    if (byDate != 0) return byDate;
+    return b.id.compareTo(a.id);
+  }
+}
+
+class _FeedStream {
+  _FeedStream(
+    this._fetch, {
+    this.expectedAuthorId,
+    this.offset = 0,
+    this.total,
+    this.exhausted = false,
+    Queue<NoticeEntity>? buffer,
+  }) : buffer = buffer ?? Queue<NoticeEntity>();
+
+  final _StreamFetcher _fetch;
+  final String? expectedAuthorId;
+  int offset;
+  int? total;
+  bool exhausted;
+  final Queue<NoticeEntity> buffer;
+
+  bool get hasMore => buffer.isNotEmpty || !exhausted;
+
+  int get remainingEstimate {
+    final unFetched = exhausted || total == null
+        ? 0
+        : (total! - offset).clamp(0, 1 << 30);
+    return buffer.length + unFetched;
+  }
+
+  _FeedStream clone() => _FeedStream(
+    _fetch,
+    expectedAuthorId: expectedAuthorId,
+    offset: offset,
+    total: total,
+    exhausted: exhausted,
+    buffer: Queue<NoticeEntity>.of(buffer),
+  );
+
+  Future<void> fetchNext(int limit) async {
+    if (exhausted) return;
+    final page = await _fetch(offset, limit);
+    if (expectedAuthorId != null) {
+      final matching = page.list
+          .where((n) => n.author.uuid == expectedAuthorId)
+          .toList();
+      if (matching.length != page.list.length) {
+        // Backend ignored `author-id` (e.g. prod v4.3.5); keep only genuine
+        // matches from this page and stop paginating the unfiltered stream.
+        total = matching.length;
+        offset += page.list.length;
+        buffer.addAll(matching);
+        exhausted = true;
+        return;
+      }
+    }
+    total = page.total;
+    offset += page.list.length;
+    buffer.addAll(page.list);
+    if (page.list.isEmpty || page.list.length < limit || offset >= page.total) {
+      exhausted = true;
+    }
   }
 }

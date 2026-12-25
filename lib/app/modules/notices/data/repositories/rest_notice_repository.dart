@@ -161,6 +161,7 @@ class RestNoticeRepository implements NoticeRepository {
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) {
     return _api.getNotices(
       GetNoticesQueryModel(
@@ -173,6 +174,7 @@ class RestNoticeRepository implements NoticeRepository {
         lang: Language.getCurrentLanguage(),
         category: NoticeCategory.fromType(type),
         groupId: groupId,
+        authorId: authorId,
       ),
     );
   }

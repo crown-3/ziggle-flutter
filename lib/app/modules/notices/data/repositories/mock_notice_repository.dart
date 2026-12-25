@@ -159,8 +159,12 @@ class MockNoticeRepository implements NoticeRepository {
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) async {
-    return NoticeListEntity(total: _notices.length, list: _notices);
+    final list = authorId == null
+        ? _notices
+        : _notices.where((n) => n.author.uuid == authorId).toList();
+    return NoticeListEntity(total: list.length, list: list);
   }
 
   @override

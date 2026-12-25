@@ -54,6 +54,7 @@ class _NoticeRepo extends Fake implements NoticeRepository {
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) async => NoticeListEntity(total: 0, list: const []);
 }
 

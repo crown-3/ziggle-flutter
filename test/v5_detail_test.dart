@@ -86,6 +86,7 @@ class _Notices extends Fake
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
+    String? authorId,
   }) async => NoticeListEntity(total: 1, list: [notice]);
 
   @override
