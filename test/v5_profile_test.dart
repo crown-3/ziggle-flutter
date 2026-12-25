@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +12,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/auth/domain/repositories/auth_repository.dart';
 import 'package:ziggle/app/modules/auth/presentation/pages/withdraw_page.dart';
+import 'package:ziggle/app/modules/auth/presentation/v5/v5_withdraw_page.dart';
 import 'package:ziggle/app/modules/common/domain/v5_survey_config.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_button.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_dialog.dart';
@@ -45,8 +47,12 @@ import 'package:ziggle/app/modules/user/domain/repositories/user_repository.dart
 import 'package:ziggle/app/modules/user/presentation/bloc/auth_bloc.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/developer_option_bloc.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/user_bloc.dart';
+import 'package:ziggle/app/modules/user/presentation/pages/license_page.dart';
+import 'package:ziggle/app/modules/user/presentation/pages/packages_page.dart';
 import 'package:ziggle/app/modules/user/presentation/pages/profile_page.dart';
 import 'package:ziggle/app/modules/user/presentation/v5/v5_menu.dart';
+import 'package:ziggle/app/modules/user/presentation/v5/v5_package_licenses_page.dart';
+import 'package:ziggle/app/modules/user/presentation/v5/v5_packages_page.dart';
 import 'package:ziggle/app/modules/user/presentation/v5/v5_profile_page.dart';
 import 'package:ziggle/app/modules/user/presentation/v5/v5_setting_page.dart';
 import 'package:ziggle/app/router.gr.dart';
@@ -203,6 +209,9 @@ class _Router extends RootStackRouter {
     AutoRoute(page: PageInfo('V5Page', builder: (_) => initial), initial: true),
     AutoRoute(page: SettingRoute.page),
     AutoRoute(page: V5WrittenNoticesRoute.page),
+    AutoRoute(page: V5WithdrawRoute.page),
+    AutoRoute(page: V5PackagesRoute.page),
+    AutoRoute(page: V5PackageLicensesRoute.page),
     for (final name in [
       FeedRoute.name,
       ListRoute.name,
@@ -413,7 +422,8 @@ void main() {
 
     await tester.tap(find.text('회원 탈퇴'));
     await tester.pumpAndSettle();
-    expect(find.text(WithdrawRoute.name), findsOneWidget);
+    expect(find.byType(V5WithdrawPage), findsOneWidget);
+    expect(find.byType(WithdrawPage), findsNothing);
   });
 
   for (final v5 in [true, false]) {
@@ -649,5 +659,72 @@ void main() {
       expect(v5.noWrittenNotices, isNotEmpty);
       expect(v5.writtenNoticesHint, isNotEmpty);
     }
+  });
+
+  testWidgets('V5WithdrawPage opens from v5 profile, confirms via V5Dialog, and logs out to feed', (
+    tester,
+  ) async {
+    await pump(tester, const V5ProfilePage());
+
+    await tester.tap(find.text('회원 탈퇴'));
+    await tester.pumpAndSettle();
+    expect(find.byType(V5WithdrawPage), findsOneWidget);
+    expect(find.byType(WithdrawPage), findsNothing);
+    expect(find.text(t.user.withdraw.description), findsOneWidget);
+
+    // Cancel returns to profile.
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(find.byType(V5ProfilePage), findsOneWidget);
+
+    // Confirm withdrawal via V5Dialog -> withdraw + logout + replaceAll FeedRoute.
+    await tester.tap(find.text('회원 탈퇴'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('탈퇴하기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(V5Dialog), findsOneWidget);
+    expect(find.text(t.user.withdraw.confirm), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(of: find.byType(V5Dialog), matching: find.text('탈퇴하기')),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(authRepository.logouts, 1);
+    expect(find.text(FeedRoute.name), findsOneWidget);
+  });
+
+  testWidgets('V5SettingPage opens V5PackagesPage and V5PackageLicensesPage instead of legacy pages', (
+    tester,
+  ) async {
+    LicenseRegistry.addLicense(
+      () => Stream.value(
+        const LicenseEntryWithLineBreaks(
+          ['ziggle_v5_test_pkg'],
+          'MIT License\n\nPermission is hereby granted.',
+        ),
+      ),
+    );
+
+    await pump(tester, const V5SettingPage());
+
+    await tester.tap(find.text('오픈소스 라이선스'));
+    await tester.pumpAndSettle();
+    expect(find.byType(V5PackagesPage), findsOneWidget);
+    expect(find.byType(PackagesPage), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('ziggle_v5_test_pkg'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('ziggle_v5_test_pkg'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(V5PackageLicensesPage), findsOneWidget);
+    expect(find.byType(PackageLicensesPage), findsNothing);
+    expect(find.text('ziggle_v5_test_pkg'), findsOneWidget);
+    expect(find.textContaining('MIT License'), findsOneWidget);
+    expect(find.textContaining('Permission is hereby granted.'), findsOneWidget);
   });
 }

@@ -115,7 +115,7 @@ class V5SettingPage extends StatelessWidget {
                           AnalyticsRepository.click(
                             const AnalyticsEvent.profileSettingInformationLicense(),
                           );
-                          const PackagesRoute().push(context);
+                          const V5PackagesRoute().push(context);
                         },
                       ),
                     ],

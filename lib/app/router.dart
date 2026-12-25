@@ -199,6 +199,7 @@ class AppRouter extends RootStackRouter {
         customRouteBuilder: _v5FadeFromSplashRoute,
       ),
       AutoRoute(path: '/withdraw', page: WithdrawRoute.page),
+      AutoRoute(path: '/v5/withdraw', page: V5WithdrawRoute.page),
       CustomRoute(
         path: '/home',
         page: ZiggleBottomNavigationRoute.page,
@@ -219,6 +220,11 @@ class AppRouter extends RootStackRouter {
       AutoRoute(
         path: '/setting/information/packages/:package',
         page: PackageLicensesRoute.page,
+      ),
+      AutoRoute(path: '/v5/setting/packages', page: V5PackagesRoute.page),
+      AutoRoute(
+        path: '/v5/setting/packages/:package',
+        page: V5PackageLicensesRoute.page,
       ),
       AutoRoute(
         path: '/write',

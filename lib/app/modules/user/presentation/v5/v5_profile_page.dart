@@ -156,7 +156,7 @@ class V5ProfilePage extends StatelessWidget {
                         AnalyticsRepository.click(
                           const AnalyticsEvent.profileWithdraw(),
                         );
-                        const WithdrawRoute().push(context);
+                        const V5WithdrawRoute().push(context);
                       },
                     ),
                   ],
