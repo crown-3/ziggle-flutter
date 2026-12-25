@@ -525,13 +525,21 @@ void main() {
             const Positioned.fill(child: ColoredBox(color: Color(0x66000000))),
             Align(
               alignment: Alignment.bottomCenter,
-              child: Material(
-                color: Colors.white,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(logicalWidth, logicalHeight),
+                  padding: EdgeInsets.only(bottom: 16),
+                  viewPadding: EdgeInsets.only(top: 59, bottom: 16),
+                  devicePixelRatio: 2.0,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: V5PublishConfirmSheet(draft: fictionalDraftEntity),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: V5PublishConfirmSheet(draft: fictionalDraftEntity),
+                ),
               ),
             ),
           ],

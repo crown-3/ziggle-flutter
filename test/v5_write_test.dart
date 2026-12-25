@@ -816,61 +816,123 @@ void main() {
   );
 
   testWidgets(
-    'v5 publish confirm sheet keeps buttons visible with no overflow at 320x568 and 1.5x text scale',
+    'v5 publish confirm sheet scrolls cleanly, keeps footer fixed, reveals full 3rd consent, and flashes scrollbar across 393x852, 360x640, 320x568, and 1.5x scale',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 568));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final cases = [
+        (const Size(393, 852), 1.0, const EdgeInsets.only(top: 59, bottom: 34)),
+        (const Size(360, 640), 1.0, const EdgeInsets.only(top: 24, bottom: 16)),
+        (const Size(320, 568), 1.0, EdgeInsets.zero),
+        (const Size(320, 568), 1.5, EdgeInsets.zero),
+      ];
 
-      await tester.pumpWidget(
-        TranslationProvider(
-          child: MaterialApp(
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(1.5)),
-              child: child!,
-            ),
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => Center(
-                  child: TextButton(
-                    onPressed: () => showModalBottomSheet<bool>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      backgroundColor: Colors.white,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(24),
+      for (final (surface, textScale, viewPadding) in cases) {
+        await tester.binding.setSurfaceSize(surface);
+        await tester.pumpWidget(
+          TranslationProvider(
+            child: MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                  padding: viewPadding,
+                  viewPadding: viewPadding,
+                ),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => Center(
+                    child: TextButton(
+                      onPressed: () => showModalBottomSheet<bool>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        backgroundColor: Colors.white,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          ),
+                        ),
+                        builder: (_) => V5PublishConfirmSheet(
+                          draft: NoticeWriteDraftEntity(
+                            titles: const {Language.ko: '제목'},
+                            bodies: const {Language.ko: '<p>본문</p>'},
+                            type: NoticeType.recruit,
+                            deadline: DateTime.now().add(
+                              const Duration(days: 3),
+                            ),
+                            tags: const ['인포팀', '모집'],
+                          ),
                         ),
                       ),
-                      builder: (_) => V5PublishConfirmSheet(
-                        draft: NoticeWriteDraftEntity(
-                          titles: const {Language.ko: '제목'},
-                          bodies: const {Language.ko: '<p>본문</p>'},
-                          type: NoticeType.recruit,
-                          tags: const ['인포팀', '모집'],
-                        ),
-                      ),
+                      child: const Text('OPEN'),
                     ),
-                    child: const Text('OPEN'),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OPEN'));
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OPEN'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
-      final cancelRect = tester.getRect(find.text('취소'));
-      final publishRect = tester.getRect(find.text('발행하기'));
-      expect(cancelRect.bottom, lessThanOrEqualTo(568));
-      expect(publishRect.bottom, lessThanOrEqualTo(568));
-      expect(publishRect.top, greaterThanOrEqualTo(0));
+        expect(tester.takeException(), isNull);
+
+        // Scrollbar flashes visible on open when scrollable.
+        final scrollbar = tester.widget<RawScrollbar>(
+          find.byType(RawScrollbar),
+        );
+        expect(scrollbar.thumbVisibility, isTrue);
+
+        final publishBtnFinder = find.descendant(
+          of: find.byType(V5PublishConfirmSheet),
+          matching: find.widgetWithText(V5Button, '발행하기'),
+        );
+        final cancelBtnFinder = find.descendant(
+          of: find.byType(V5PublishConfirmSheet),
+          matching: find.widgetWithText(V5Button, '취소'),
+        );
+        final publishRectBefore = tester.getRect(publishBtnFinder);
+        final cancelRectBefore = tester.getRect(cancelBtnFinder);
+        expect(publishRectBefore.bottom, lessThanOrEqualTo(surface.height));
+        expect(cancelRectBefore.bottom, lessThanOrEqualTo(surface.height));
+
+        // Scroll all the way to the bottom.
+        final scrollView = tester.widget<SingleChildScrollView>(
+          find.descendant(
+            of: find.byType(V5PublishConfirmSheet),
+            matching: find.byType(SingleChildScrollView),
+          ),
+        );
+        final controller = scrollView.controller!;
+        expect(controller.position.maxScrollExtent, greaterThan(0));
+        controller.jumpTo(controller.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        // Wait past the 1.1s flash timer so no timer stays pending.
+        await tester.pump(const Duration(milliseconds: 1200));
+
+        // Footer buttons stay fixed in the exact same position.
+        final publishRectAfter = tester.getRect(publishBtnFinder);
+        final cancelRectAfter = tester.getRect(cancelBtnFinder);
+        expect(publishRectAfter, publishRectBefore);
+        expect(cancelRectAfter, cancelRectBefore);
+
+        // Full 3rd consent item is unobstructed above the fixed footer bar (divider sits 12pt above buttons).
+        final thirdConsentRect = tester.getRect(
+          find.bySemanticsIdentifier('write.consent.urgent'),
+        );
+        final footerDividerTop = publishRectAfter.top - 12;
+        expect(thirdConsentRect.bottom, lessThanOrEqualTo(footerDividerTop));
+        if (textScale == 1.0) {
+          expect(thirdConsentRect.top, greaterThanOrEqualTo(0));
+        }
+
+        await tester.tap(cancelBtnFinder);
+        await tester.pumpAndSettle();
+      }
+      await tester.binding.setSurfaceSize(null);
     },
   );
 }

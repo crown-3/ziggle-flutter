@@ -394,6 +394,9 @@ class V5PublishConfirmSheet extends StatefulWidget {
 }
 
 class _V5PublishConfirmSheetState extends State<V5PublishConfirmSheet> {
+  final _scrollController = ScrollController();
+  Timer? _scrollbarTimer;
+  bool _flashScrollbar = false;
   bool _notification = false;
   bool _edit = false;
   bool _urgent = false;
@@ -404,6 +407,21 @@ class _V5PublishConfirmSheetState extends State<V5PublishConfirmSheet> {
   void initState() {
     super.initState();
     AnalyticsRepository.pageView(const AnalyticsEvent.writeConfigPublish());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (_scrollController.position.maxScrollExtent <= 0) return;
+      setState(() => _flashScrollbar = true);
+      _scrollbarTimer = Timer(const Duration(milliseconds: 1100), () {
+        if (mounted) setState(() => _flashScrollbar = false);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollbarTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _toggle(String type, bool next, VoidCallback update) {
@@ -435,18 +453,21 @@ class _V5PublishConfirmSheetState extends State<V5PublishConfirmSheet> {
               ? 'D-Day'
               : 'D-$days'}';
     final english = draft.bodies.containsKey(Language.en);
-    final bottomPadding = math.max(34.0, MediaQuery.paddingOf(context).bottom);
+    final media = MediaQuery.of(context);
+    final bottomPadding = math.max(34.0, media.padding.bottom);
+    final topClearance = media.viewPadding.top > 0
+        ? media.viewPadding.top + 3.0
+        : 24.0;
+    final maxHeight = math.max(240.0, media.size.height - topClearance);
 
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-      ),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            padding: const EdgeInsets.only(top: 10, bottom: 8),
             child: Center(
               child: Container(
                 width: 36,
@@ -459,125 +480,140 @@ class _V5PublishConfirmSheetState extends State<V5PublishConfirmSheet> {
             ),
           ),
           Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(t.publishPrompt, style: V5.title20),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: V5.gray50,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Column(
-                      spacing: 12,
-                      children: [
-                        for (final (label, value, ai) in [
-                          (
-                            context.t.notice.write.category,
-                            draft.type!.getName(context),
-                            false,
-                          ),
-                          (t.due, date, false),
-                          (
-                            t.language,
-                            english ? '한국어 · English' : '한국어',
-                            draft.aiTranslated,
-                          ),
-                          (
-                            t.tags,
-                            draft.tags.isEmpty
-                                ? t.none
-                                : draft.tags.map((v) => '#$v').join(' '),
-                            false,
-                          ),
-                        ])
-                          Row(
-                            spacing: 6,
-                            children: [
-                              SizedBox(
-                                width: 56,
-                                child: Text(
-                                  label,
-                                  style: V5.caption13.copyWith(
-                                    color: V5.gray500,
+            child: RawScrollbar(
+              controller: _scrollController,
+              thumbVisibility: _flashScrollbar,
+              thickness: 3,
+              radius: const Radius.circular(1.5),
+              mainAxisMargin: 6,
+              crossAxisMargin: 4,
+              thumbColor: V5.gray400.withValues(alpha: 0.7),
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(t.publishPrompt, style: V5.title20),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: V5.gray50,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Column(
+                        spacing: 12,
+                        children: [
+                          for (final (label, value, ai) in [
+                            (
+                              context.t.notice.write.category,
+                              draft.type!.getName(context),
+                              false,
+                            ),
+                            (t.due, date, false),
+                            (
+                              t.language,
+                              english ? '한국어 · English' : '한국어',
+                              draft.aiTranslated,
+                            ),
+                            (
+                              t.tags,
+                              draft.tags.isEmpty
+                                  ? t.none
+                                  : draft.tags.map((v) => '#$v').join(' '),
+                              false,
+                            ),
+                          ])
+                            Row(
+                              spacing: 6,
+                              children: [
+                                SizedBox(
+                                  width: 56,
+                                  child: Text(
+                                    label,
+                                    style: V5.caption13.copyWith(
+                                      color: V5.gray500,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: 6,
-                                    children: [
-                                      if (ai) const V5Badge(),
-                                      Flexible(
-                                        child: Text(
-                                          value,
-                                          style: V5.label14,
-                                          textAlign: TextAlign.end,
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 6,
+                                      children: [
+                                        if (ai) const V5Badge(),
+                                        Flexible(
+                                          child: Text(
+                                            value,
+                                            style: V5.label14,
+                                            textAlign: TextAlign.end,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                      ],
+                              ],
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    consent.title.replaceAll('\n', ' '),
-                    style: V5.label14Bold,
-                  ),
-                  const SizedBox(height: 10),
-                  _ConsentCheckCard(
-                    identifier: 'write.consent.notification',
-                    title: consent.notification.title,
-                    description: consent.notification.description,
-                    checked: _notification,
-                    onTap: () => _toggle(
-                      'notification',
-                      !_notification,
-                      () => _notification = !_notification,
+                    const SizedBox(height: 24),
+                    Text(
+                      consent.title.replaceAll('\n', ' '),
+                      style: V5.label14Bold,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  _ConsentCheckCard(
-                    identifier: 'write.consent.edit',
-                    title: consent.edit.title,
-                    description: consent.edit.description,
-                    checked: _edit,
-                    onTap: () =>
-                        _toggle('edit', !_edit, () => _edit = !_edit),
-                  ),
-                  const SizedBox(height: 8),
-                  _ConsentCheckCard(
-                    identifier: 'write.consent.urgent',
-                    title: consent.urgent.title,
-                    description: consent.urgent.description,
-                    checked: _urgent,
-                    onTap: () =>
-                        _toggle('urgent', !_urgent, () => _urgent = !_urgent),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                    const SizedBox(height: 12),
+                    _ConsentCheckCard(
+                      identifier: 'write.consent.notification',
+                      title: consent.notification.title,
+                      description: consent.notification.description,
+                      checked: _notification,
+                      onTap: () => _toggle(
+                        'notification',
+                        !_notification,
+                        () => _notification = !_notification,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _ConsentCheckCard(
+                      identifier: 'write.consent.edit',
+                      title: consent.edit.title,
+                      description: consent.edit.description,
+                      checked: _edit,
+                      onTap: () =>
+                          _toggle('edit', !_edit, () => _edit = !_edit),
+                    ),
+                    const SizedBox(height: 12),
+                    _ConsentCheckCard(
+                      identifier: 'write.consent.urgent',
+                      title: consent.urgent.title,
+                      description: consent.urgent.description,
+                      checked: _urgent,
+                      onTap: () =>
+                          _toggle('urgent', !_urgent, () => _urgent = !_urgent),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding),
-            child: Semantics(
-              identifier: 'write.consent.upload',
-              child: V5SheetActions(
-                label: t.publish,
-                onConfirm: _allChecked ? _upload : null,
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: V5.gray200)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding),
+              child: Semantics(
+                identifier: 'write.consent.upload',
+                child: V5SheetActions(
+                  label: t.publish,
+                  onConfirm: _allChecked ? _upload : null,
+                ),
               ),
             ),
           ),
@@ -613,14 +649,14 @@ class _ConsentCheckCard extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: V5.gray50,
               borderRadius: BorderRadius.circular(15),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
+              spacing: 12,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
@@ -647,12 +683,15 @@ class _ConsentCheckCard extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+                    spacing: 6,
                     children: [
                       Text(title, style: V5.button15.copyWith(height: 1.4)),
                       Text(
                         description,
-                        style: V5.caption13.copyWith(color: V5.gray600),
+                        style: V5.caption13.copyWith(
+                          color: V5.gray600,
+                          height: 20 / 13,
+                        ),
                       ),
                     ],
                   ),
