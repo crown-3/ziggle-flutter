@@ -580,7 +580,13 @@ Future<void> _loadRealFonts() async {
         loaded++;
       }
     }
-    if (loaded > 0) await loader.load();
+    if (loaded == 0) {
+      throw StateError(
+        'Required font family "$family" could not be loaded. '
+        'Expected at least one of:\n${paths.map((p) => '  - $p').join('\n')}',
+      );
+    }
+    await loader.load();
   }
 
   final home = Platform.environment['HOME'] ?? '';

@@ -44,6 +44,7 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
   GistChatbot? _chatbot;
   bool _chatbotOpen = false;
   bool _v5PromptChecked = false;
+  bool _promptOpen = false;
 
   /// Bumped whenever the chatbot is reset, so an open that is still waiting
   /// for the bar to slide away does not resume under a different account.
@@ -57,19 +58,28 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
     });
   }
 
+  bool get _isCurrentRoute => ModalRoute.isCurrentOf(context) ?? true;
+
+  Future<bool> _maybeShowRevertSurvey() async {
+    if (_useV5 || !mounted || _promptOpen || !_isCurrentRoute) return false;
+    final surveyRepo = sl.maybeGet<V5SurveyRepository>();
+    if (surveyRepo == null || !surveyRepo.consumePendingRevertPrompt()) {
+      return false;
+    }
+    _promptOpen = true;
+    try {
+      await showV5RevertSurveySheet(context);
+    } finally {
+      _promptOpen = false;
+    }
+    return true;
+  }
+
   Future<void> _maybeShowV5ExperiencePrompt() async {
     if (_v5PromptChecked || !mounted) return;
     _v5PromptChecked = true;
 
-    if (!_useV5) {
-      final surveyRepo = sl.maybeGet<V5SurveyRepository>();
-      if (surveyRepo != null &&
-          surveyRepo.consumePendingRevertPrompt() &&
-          (ModalRoute.isCurrentOf(context) ?? true)) {
-        await showV5RevertSurveySheet(context);
-        return;
-      }
-    }
+    if (await _maybeShowRevertSurvey() || !mounted) return;
 
     final settings = sl.maybeGet<HiveSettingRepository>();
     if (settings == null || settings.v5PromptShown) return;
@@ -79,10 +89,16 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
       return;
     }
 
-    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+    if (_promptOpen || !_isCurrentRoute) return;
 
+    _promptOpen = true;
     unawaited(_markV5PromptShown(settings));
-    final tryV5 = await showV5ExperienceSheet(context);
+    final bool? tryV5;
+    try {
+      tryV5 = await showV5ExperienceSheet(context);
+    } finally {
+      _promptOpen = false;
+    }
     if (tryV5 == true && mounted) {
       await UiMode.change(context, true, source: UiModeChangeSource.prompt);
     }
@@ -95,7 +111,12 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
   }
 
   @override
-  void didPopNext() => AnalyticsRepository.pageView(_currentEvent);
+  void didPopNext() {
+    AnalyticsRepository.pageView(_currentEvent);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_maybeShowRevertSurvey());
+    });
+  }
 
   Future<void> _openChatbot() async {
     if (_chatbotOpen) return;

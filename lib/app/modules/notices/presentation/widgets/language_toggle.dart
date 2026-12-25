@@ -119,13 +119,16 @@ class _Toggle extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(
-      BuildContext context, covariant _ToggleRenderBox renderObject) {
+    BuildContext context,
+    covariant _ToggleRenderBox renderObject,
+  ) {
     renderObject
       ..activeColor = activeColor
       ..inactiveColor = inactiveColor
       ..trackColor = trackColor
       ..thumbColor = thumbColor
-      ..position = position;
+      ..position = position
+      ..fontFamily = DefaultTextStyle.of(context).style.fontFamily;
   }
 
   @override
@@ -175,19 +178,29 @@ class _ToggleRenderBox extends RenderShiftedBox {
     markNeedsPaint();
   }
 
-  final String? _fontFamily;
+  String? get fontFamily => _fontFamily;
+  String? _fontFamily;
+  set fontFamily(String? value) {
+    if (_fontFamily == value) return;
+    _fontFamily = value;
+    _englishPainter.text = _makeTextSpan('English', inactiveColor);
+    _koreanPainter.text = _makeTextSpan('한국어', inactiveColor);
+    markNeedsLayout();
+  }
+
+  TextSpan _makeTextSpan(String text, Color color) => TextSpan(
+    text: text,
+    style: TextStyle(
+      fontFamily: _fontFamily,
+      color: color,
+      fontSize: 16,
+      leadingDistribution: TextLeadingDistribution.even,
+      height: 1,
+    ),
+  );
 
   TextPainter _makeTextPainter(String text, Color color) => TextPainter(
-    text: TextSpan(
-      text: text,
-      style: TextStyle(
-        fontFamily: _fontFamily,
-        color: color,
-        fontSize: 16,
-        leadingDistribution: TextLeadingDistribution.even,
-        height: 1,
-      ),
-    ),
+    text: _makeTextSpan(text, color),
     textDirection: TextDirection.ltr,
   );
 

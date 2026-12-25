@@ -12,11 +12,13 @@ import 'package:ziggle/app/modules/common/presentation/pages/ziggle_bottom_navig
 import 'package:ziggle/app/modules/common/presentation/v5/v5_experience_sheet.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_navigation_bar.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_splash_page.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_sheet.dart';
 import 'package:ziggle/app/modules/common/presentation/widgets/native_tab_bar_overlay.dart';
 import 'package:ziggle/app/modules/core/data/repositories/mock_analytics_repository.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/notices/presentation/v5/v5_notice_card.dart';
 import 'package:ziggle/app/modules/user/data/repositories/hive_setting_repository.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/domain/entities/user_entity.dart';
 import 'package:ziggle/app/modules/user/domain/repositories/user_repository.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/auth_bloc.dart';
@@ -110,6 +112,7 @@ class _ShellRouter extends RootStackRouter {
         ),
       ],
     ),
+    AutoRoute(path: '/cover', page: _placeholder('CoverRoute', 'COVER_SCREEN')),
   ];
 }
 
@@ -400,6 +403,66 @@ void main() {
     expect(find.text('전체'), findsNothing);
     expect(find.text('학사 · 하우스'), findsNothing);
   });
+
+  testWidgets(
+    'defers pending revert survey while covered by another route and shows once on return',
+    (tester) async {
+      settings
+        ..useV5 = false
+        ..v5PromptShown = false;
+      final surveyRepo = V5SurveyRepository.inMemory();
+      sl.registerSingleton<V5SurveyRepository>(surveyRepo);
+      surveyRepo.scheduleRevertPromptIfNeeded();
+
+      final router = _ShellRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: BlocProvider<UserBloc>.value(
+            value: user,
+            child: MaterialApp.router(
+              routerConfig: router.config(
+                deepLinkBuilder: (_) => const DeepLink([
+                  ZiggleBottomNavigationRoute(),
+                  PageRouteInfo('CoverRoute'),
+                ]),
+                navigatorObservers: () => [AutoRouteObserver()],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // While another route covers the home shell, neither sheet opens and the
+      // pending revert prompt stays intact.
+      expect(find.text('COVER_SCREEN'), findsOneWidget);
+      expect(find.byType(V5RevertSurveySheet), findsNothing);
+      expect(find.byType(V5ExperienceSheet), findsNothing);
+      expect(surveyRepo.snapshot.revertShown, isFalse);
+
+      // Returning to the home shell triggers didPopNext and shows the revert
+      // survey once (without opening V5ExperienceSheet simultaneously).
+      router.maybePop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(V5RevertSurveySheet), findsOneWidget);
+      expect(find.byType(V5ExperienceSheet), findsNothing);
+      expect(surveyRepo.snapshot.revertShown, isTrue);
+
+      // Dismissing and covering/uncovering again never re-opens the sheet.
+      await tester.tap(find.bySemanticsLabel('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(V5RevertSurveySheet), findsNothing);
+
+      unawaited(router.push(const PageRouteInfo('CoverRoute')));
+      await tester.pumpAndSettle();
+      router.maybePop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(V5RevertSurveySheet), findsNothing);
+    },
+  );
 
   test('all four locales define v5.prompt strings', () async {
     for (final locale in AppLocale.values) {

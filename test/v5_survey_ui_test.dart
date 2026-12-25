@@ -468,7 +468,11 @@ void main() {
       settings.useV5 = false;
       await tester.pumpWidget(
         TranslationProvider(
-          child: const MaterialApp(home: Scaffold(body: V5UiModeCard())),
+          child: MaterialApp(
+            home: Scaffold(
+              body: V5UiModeCard(key: const ValueKey('legacy-ui-mode')),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
