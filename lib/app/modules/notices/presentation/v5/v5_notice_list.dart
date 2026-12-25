@@ -61,11 +61,15 @@ class _V5NoticeListState extends State<V5NoticeList> {
   @override
   Widget build(BuildContext context) {
     final tab = widget.tab;
-    final bookmarks = tab == V5List.bookmarks;
-    final source = bookmarks ? PageSource.list : PageSource.feed;
+    final compact = tab != V5List.feed;
+    final source = tab == V5List.feed ? PageSource.feed : PageSource.list;
     final cubit = context.read<V5FeedCubit>();
     final state = context.select(
-      (V5FeedCubit c) => bookmarks ? c.state.bookmarks : c.state.feed,
+      (V5FeedCubit c) => switch (tab) {
+        V5List.feed => c.state.feed,
+        V5List.bookmarks => c.state.bookmarks,
+        V5List.written => c.state.written,
+      },
     );
     final loading =
         state.showLoading || state == const NoticeListState.initial();
@@ -77,7 +81,7 @@ class _V5NoticeListState extends State<V5NoticeList> {
       child: loading
           ? V5FeedSkeleton(
               key: const ValueKey('skeleton'),
-              bookmarks: bookmarks,
+              bookmarks: compact,
             )
           : NotificationListener<ScrollMetricsNotification>(
               key: const ValueKey('content'),
@@ -108,17 +112,37 @@ class _V5NoticeListState extends State<V5NoticeList> {
                       // The 393 × 852 reference places the icon at y=320.
                       child: Align(
                         alignment: const Alignment(0, -0.32),
-                        child: bookmarks
-                            ? const _EmptyBookmarks()
-                            : Text(context.t.v5.empty, style: V5.label16),
+                        child: switch (tab) {
+                          V5List.bookmarks => _EmptyList(
+                            icon: Assets.icons.v5.emptyBookmark.svg(),
+                            title: context.t.v5.noBookmarks,
+                            hint: context.t.v5.bookmarkHint,
+                          ),
+                          V5List.written => _EmptyList(
+                            icon: Assets.icons.v5.myNotices.svg(
+                              width: 28,
+                              height: 28,
+                              colorFilter: const ColorFilter.mode(
+                                V5.gray400,
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                            title: context.t.v5.noWrittenNotices,
+                            hint: context.t.v5.writtenNoticesHint,
+                          ),
+                          V5List.feed => Text(
+                            context.t.v5.empty,
+                            style: V5.label16,
+                          ),
+                        },
                       ),
                     ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, bookmarks ? 8 : 9, 16, 0),
+              padding: EdgeInsets.fromLTRB(16, compact ? 8 : 9, 16, 0),
               sliver: SliverList.separated(
                 itemCount: state.notices.length,
                 separatorBuilder: (_, _) =>
-                    SizedBox(height: bookmarks ? 12 : 8),
+                    SizedBox(height: compact ? 12 : 8),
                 itemBuilder: (context, index) {
                   final notice = state.notices[index];
                   return V5NoticeCard(
@@ -186,8 +210,16 @@ class _V5NoticeListState extends State<V5NoticeList> {
   }
 }
 
-class _EmptyBookmarks extends StatelessWidget {
-  const _EmptyBookmarks();
+class _EmptyList extends StatelessWidget {
+  const _EmptyList({
+    required this.icon,
+    required this.title,
+    required this.hint,
+  });
+
+  final Widget icon;
+  final String title;
+  final String hint;
 
   @override
   Widget build(BuildContext context) {
@@ -198,11 +230,11 @@ class _EmptyBookmarks extends StatelessWidget {
         CircleAvatar(
           backgroundColor: V5.gray100,
           radius: 32,
-          child: Assets.icons.v5.emptyBookmark.svg(),
+          child: icon,
         ),
-        Text(context.t.v5.noBookmarks, style: V5.label16Semi),
+        Text(title, style: V5.label16Semi),
         Text(
-          context.t.v5.bookmarkHint,
+          hint,
           textAlign: TextAlign.center,
           style: V5.caption13.copyWith(color: V5.gray500),
         ),

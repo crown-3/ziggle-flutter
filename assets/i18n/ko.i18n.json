@@ -63,6 +63,8 @@
     "bookmarks": "북마크",
     "noBookmarks": "북마크한 공지가 없어요",
     "bookmarkHint": "공지 카드의 북마크 버튼을 누르면 여기에 모여요",
+    "noWrittenNotices": "아직 쓴 공지가 없어요",
+    "writtenNoticesHint": "작성 탭에서 첫 공지를 올려 보세요",
     "search": "공지 검색",
     "searchHint": "검색 키워드를 입력해 보세요",
     "noResults": "‘$query’에 대한 검색 결과가 없어요",

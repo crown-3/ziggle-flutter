@@ -9,12 +9,13 @@ import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
 import 'package:ziggle/app/modules/notices/domain/repositories/notice_repository.dart';
 import 'package:ziggle/app/modules/notices/presentation/bloc/notice_list_bloc.dart';
 
-enum V5List { feed, bookmarks }
+enum V5List { feed, bookmarks, written }
 
 typedef V5FeedState = ({
   NoticeType category,
   NoticeListState feed,
   NoticeListState bookmarks,
+  NoticeListState written,
 });
 
 typedef V5BookmarkChange = ({int id, bool bookmarked, Object? source});
@@ -31,6 +32,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
         category: NoticeType.all,
         feed: const NoticeListState.initial(),
         bookmarks: const NoticeListState.initial(),
+        written: const NoticeListState.initial(),
       )) {
     _bookmarkSub = _bookmarkChanges.stream.listen((change) {
       if (change.source == this) return;
@@ -76,14 +78,18 @@ class V5FeedCubit extends Cubit<V5FeedState> {
     return super.close();
   }
 
-  NoticeListState _list(V5List tab) =>
-      tab == V5List.feed ? state.feed : state.bookmarks;
+  NoticeListState _list(V5List tab) => switch (tab) {
+    V5List.feed => state.feed,
+    V5List.bookmarks => state.bookmarks,
+    V5List.written => state.written,
+  };
 
   void _set(V5List tab, NoticeListState list) {
     emit((
       category: state.category,
       feed: tab == V5List.feed ? list : state.feed,
       bookmarks: tab == V5List.bookmarks ? list : state.bookmarks,
+      written: tab == V5List.written ? list : state.written,
     ));
   }
 
@@ -93,6 +99,7 @@ class V5FeedCubit extends Cubit<V5FeedState> {
       category: category,
       feed: const NoticeListState.initial(),
       bookmarks: state.bookmarks,
+      written: state.written,
     ));
     await load(V5List.feed);
   }
@@ -110,9 +117,17 @@ class V5FeedCubit extends Cubit<V5FeedState> {
       NoticeListState.loading(notices: current.notices, total: current.total),
     );
     try {
-      final page = tab == V5List.bookmarks
-          ? await _repository.getBookmarks(offset: offset)
-          : await _repository.getNotices(type: state.category, offset: offset);
+      final page = switch (tab) {
+        V5List.bookmarks => await _repository.getBookmarks(offset: offset),
+        V5List.written => await _repository.getNotices(
+          type: NoticeType.written,
+          offset: offset,
+        ),
+        V5List.feed => await _repository.getNotices(
+          type: state.category,
+          offset: offset,
+        ),
+      };
       if (isClosed || request != _requests[tab]) return;
       final items = {
         if (more)
@@ -158,8 +173,10 @@ class V5FeedCubit extends Cubit<V5FeedState> {
 
   Future<void> _applyBookmark(int id, bool saved) async {
     if (isClosed) return;
-    _requests[V5List.feed]?.bookmarks[id] = saved;
-    _update(V5List.feed, id, (n) => n.copyWith(isBookmarked: saved));
+    for (final tab in const [V5List.feed, V5List.written]) {
+      _requests[tab]?.bookmarks[id] = saved;
+      _update(tab, id, (n) => n.copyWith(isBookmarked: saved));
+    }
     if (saved || state.bookmarks.isLoading) {
       // Insertion position depends on the server's recent ordering.
       if (state.bookmarks != const NoticeListState.initial()) {

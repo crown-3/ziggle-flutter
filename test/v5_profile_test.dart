@@ -15,17 +15,27 @@ import 'package:ziggle/app/modules/common/domain/v5_survey_config.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_button.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_dialog.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_navigation_bar.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_banner.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_toast.dart';
 import 'package:ziggle/app/modules/common/presentation/widgets/ziggle_navigation_bar.dart';
 import 'package:ziggle/app/modules/core/data/repositories/mock_analytics_repository.dart';
 import 'package:ziggle/app/modules/core/domain/enums/api_channel.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/api_channel_repository.dart';
+import 'package:ziggle/app/modules/notices/domain/entities/notice_entity.dart';
 import 'package:ziggle/app/modules/notices/domain/entities/notice_list_entity.dart';
+import 'package:ziggle/app/modules/notices/domain/entities/notice_reaction_entity.dart';
+import 'package:ziggle/app/modules/notices/domain/enums/notice_reaction.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
 import 'package:ziggle/app/modules/notices/domain/repositories/notice_repository.dart';
 import 'package:ziggle/app/modules/notices/presentation/bloc/notice_list_bloc.dart';
+import 'package:ziggle/app/modules/notices/presentation/pages/list_page.dart';
+import 'package:ziggle/app/modules/notices/presentation/v5/v5_feed_cubit.dart';
 import 'package:ziggle/app/modules/notices/presentation/v5/v5_feed_page.dart';
+import 'package:ziggle/app/modules/notices/presentation/v5/v5_notice_card.dart';
+import 'package:ziggle/app/modules/notices/presentation/v5/v5_written_notices_page.dart';
+import 'package:ziggle/app/modules/notices/presentation/widgets/banner_carousel.dart';
+import 'package:ziggle/app/modules/notices/presentation/widgets/list_layout.dart';
 import 'package:ziggle/app/modules/user/data/repositories/hive_setting_repository.dart';
 import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/domain/entities/user_entity.dart';
@@ -132,6 +142,11 @@ PageInfo _placeholder(String name) =>
     PageInfo(name, builder: (_) => Scaffold(body: Text(name)));
 
 class _Notices extends Fake implements NoticeRepository {
+  _Notices({this.items = const []});
+
+  final List<NoticeEntity> items;
+  final requestedTypes = <NoticeType>[];
+
   @override
   Future<NoticeListEntity> getNotices({
     int? offset,
@@ -140,7 +155,24 @@ class _Notices extends Fake implements NoticeRepository {
     List<String> tags = const [],
     NoticeType type = NoticeType.all,
     String? groupId,
-  }) async => NoticeListEntity(total: 0, list: []);
+  }) async {
+    requestedTypes.add(type);
+    return NoticeListEntity(
+      total: items.length,
+      list: (offset ?? 0) == 0 ? items : const [],
+    );
+  }
+
+  @override
+  Future<void> setBookmark(int id, bool bookmarked) async {}
+
+  @override
+  Future<NoticeEntity> addReaction(int id, String emoji) async =>
+      items.firstWhere((n) => n.id == id).addReaction(NoticeReaction.like);
+
+  @override
+  Future<NoticeEntity> removeReaction(int id, String emoji) async =>
+      items.firstWhere((n) => n.id == id).removeReaction(NoticeReaction.like);
 }
 
 class _ShellRouter extends RootStackRouter {
@@ -170,7 +202,13 @@ class _Router extends RootStackRouter {
   List<AutoRoute> get routes => [
     AutoRoute(page: PageInfo('V5Page', builder: (_) => initial), initial: true),
     AutoRoute(page: SettingRoute.page),
-    for (final name in [FeedRoute.name, ListRoute.name, WithdrawRoute.name])
+    AutoRoute(page: V5WrittenNoticesRoute.page),
+    for (final name in [
+      FeedRoute.name,
+      ListRoute.name,
+      WithdrawRoute.name,
+      SingleNoticeShellRoute.name,
+    ])
       AutoRoute(page: _placeholder(name)),
   ];
 }
@@ -512,4 +550,94 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     },
   );
+
+  testWidgets(
+    'My Notices from v5 profile opens V5WrittenNoticesPage without banners and syncs detail changes',
+    (tester) async {
+      final notice = NoticeEntity.mock(
+        title: '내가 작성한 테스트 공지',
+        content: '본문 내용입니다',
+        createdAt: DateTime(2026, 12, 25, 10, 0),
+        reactions: [
+          NoticeReactionEntity(
+            emoji: '🔥',
+            count: 3,
+            isReacted: false,
+          ),
+        ],
+      );
+      final notices = _Notices(items: [notice]);
+      sl.registerSingleton<NoticeRepository>(notices);
+
+      await pump(tester, const V5ProfilePage());
+
+      await tester.tap(find.text('내가 쓴 공지'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(V5WrittenNoticesPage), findsOneWidget);
+      expect(find.byType(ListPage), findsNothing);
+      expect(find.byType(ListLayout), findsNothing);
+      expect(find.byType(BannerCarousel), findsNothing);
+      expect(find.byType(V5SurveyBanner), findsNothing);
+      // No category chips in written notices list.
+      expect(find.text('전체'), findsNothing);
+      expect(find.text('모집'), findsNothing);
+
+      expect(notices.requestedTypes, [NoticeType.written]);
+      expect(find.text('내가 쓴 공지'), findsOneWidget);
+      expect(find.byType(V5NoticeCard), findsOneWidget);
+      expect(find.text('내가 작성한 테스트 공지'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+
+      // Sync from detail (NoticeBloc broadcasts via V5FeedCubit static streams).
+      V5FeedCubit.notifyReactions(notice.id, [
+        NoticeReactionEntity(emoji: '🔥', count: 4, isReacted: true),
+      ]);
+      V5FeedCubit.notifyBookmark(notice.id, true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('4'), findsOneWidget);
+      final card = tester.widget<V5NoticeCard>(find.byType(V5NoticeCard));
+      expect(card.notice.isBookmarked, isTrue);
+
+      // Tapping the card opens notice detail route.
+      await tester.tap(find.text('내가 작성한 테스트 공지'));
+      await tester.pumpAndSettle();
+      expect(find.text(SingleNoticeShellRoute.name), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'V5WrittenNoticesPage shows empty state with localized copy and no banners',
+    (tester) async {
+      final notices = _Notices(items: const []);
+      sl.registerSingleton<NoticeRepository>(notices);
+
+      await pump(tester, const V5ProfilePage());
+
+      await tester.tap(find.text('내가 쓴 공지'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(V5WrittenNoticesPage), findsOneWidget);
+      expect(find.byType(BannerCarousel), findsNothing);
+      expect(find.byType(V5SurveyBanner), findsNothing);
+      expect(find.text('아직 쓴 공지가 없어요'), findsOneWidget);
+      expect(find.text('작성 탭에서 첫 공지를 올려 보세요'), findsOneWidget);
+      expect(notices.requestedTypes, [NoticeType.written]);
+
+      // Back button returns to profile.
+      await tester.tap(find.text('내 정보'));
+      await tester.pumpAndSettle();
+      expect(find.byType(V5ProfilePage), findsOneWidget);
+    },
+  );
+
+  test('all four locales define written notices empty state strings', () async {
+    for (final locale in AppLocale.values) {
+      final v5 = (await locale.build()).v5;
+      expect(v5.noWrittenNotices, isNotEmpty);
+      expect(v5.writtenNoticesHint, isNotEmpty);
+    }
+  });
 }

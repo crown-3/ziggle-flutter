@@ -63,6 +63,8 @@
     "bookmarks": "ブックマーク",
     "noBookmarks": "ブックマークはありません",
     "bookmarkHint": "お知らせのブックマークボタンを押すと、ここに表示されます",
+    "noWrittenNotices": "まだ投稿したお知らせがありません",
+    "writtenNoticesHint": "作成タブから最初のお知らせを投稿してみてください",
     "search": "お知らせを検索",
     "searchHint": "キーワードを入力してください",
     "noResults": "「$query」の検索結果はありません",

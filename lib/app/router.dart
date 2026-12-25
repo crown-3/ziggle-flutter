@@ -262,6 +262,7 @@ class AppRouter extends RootStackRouter {
           ),
         ],
       ),
+      AutoRoute(path: '/v5/written', page: V5WrittenNoticesRoute.page),
       AutoRoute(path: '/:type', page: ListRoute.page),
       AutoRoute(
         path: '/notice/:id',

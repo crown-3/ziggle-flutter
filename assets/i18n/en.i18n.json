@@ -63,6 +63,8 @@
     "bookmarks": "Bookmarks",
     "noBookmarks": "No bookmarks yet",
     "bookmarkHint": "Tap the bookmark button on a notice to save it here.",
+    "noWrittenNotices": "No notices written yet",
+    "writtenNoticesHint": "Post your first notice from the Write tab.",
     "search": "Search notices",
     "searchHint": "Enter a search term",
     "noResults": "No results for “$query”",

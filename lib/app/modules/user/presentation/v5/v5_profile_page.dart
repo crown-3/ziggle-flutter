@@ -15,7 +15,6 @@ import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_sheet.dart';
 import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/enums/page_source.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
-import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
 import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/domain/entities/user_entity.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/auth_bloc.dart';
@@ -90,7 +89,7 @@ class V5ProfilePage extends StatelessWidget {
                         AnalyticsRepository.click(
                           const AnalyticsEvent.profileMyNotices(),
                         );
-                        ListRoute(type: NoticeType.written).push(context);
+                        const V5WrittenNoticesRoute().push(context);
                       },
                     ),
                   ],
