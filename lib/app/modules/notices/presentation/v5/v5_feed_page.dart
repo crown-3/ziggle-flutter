@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_style.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_banner.dart';
 import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/enums/page_source.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
@@ -111,7 +112,13 @@ class V5FeedPage extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: V5NoticeList(key: ValueKey(category), tab: V5List.feed),
+              child: V5NoticeList(
+                key: ValueKey(category),
+                tab: V5List.feed,
+                header: category == NoticeType.all
+                    ? const V5SurveyBannerSlot()
+                    : null,
+              ),
             ),
           ],
         ),

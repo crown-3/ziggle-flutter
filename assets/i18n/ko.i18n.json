@@ -93,6 +93,107 @@
       "previewAuthor": "인포팀",
       "previewTitle": "2026 봄학기 신규 부원 모집 안내",
       "previewBody": "지스트 학생들의 더 나은 캠퍼스 생활을 함께 만들어 갈 부원을 모집합니다."
+    },
+    "survey": {
+      "oldUi": "이전 UI",
+      "newUi": "새 UI",
+      "same": "비슷해요",
+      "unsure": "잘 모르겠어요",
+      "oldDislikePrompt": "새 UI에서 어떤 점이 아쉬웠나요?",
+      "next": "다음",
+      "submit": "보내기",
+      "close": "닫기",
+      "commentLabel": "더 하고 싶은 말이 있나요? (선택)",
+      "doneTitle": "답변을 잘 받았어요",
+      "banner": {
+        "homeTitle": "새 UI, 이전보다 편해졌나요?",
+        "homeDesc": "화면 3개를 비교하는 짧은 질문이에요.",
+        "writeTitle": "방금 쓴 작성 화면, 어땠나요?",
+        "writeDesc": "작성 화면 3개를 비교하는 짧은 질문이에요."
+      },
+      "profile": {
+        "homeTitle": "새 UI 피드백 보내기",
+        "homeSubtitle": "화면 3개를 비교하는 짧은 질문이에요",
+        "writeTitle": "공지 작성 피드백 보내기",
+        "writeSubtitle": "작성 화면이 어땠는지 알려 주세요"
+      },
+      "home": {
+        "feedTitle": "공지를 훑어보기에\n어느 쪽이 더 편했나요?",
+        "feedDesc": "화면을 누르면 바로 다음으로 넘어가요.",
+        "feedReasons": {
+          "photoSmall": "사진이 작아요",
+          "lessBody": "본문이 덜 보여요",
+          "textSmall": "글씨가 작아요",
+          "unfamiliar": "익숙하지 않아요"
+        },
+        "categoryTitle": "원하는 종류의 공지를 찾기에\n어느 쪽이 더 편했나요?",
+        "categoryDesc": "카테고리 탭이 홈 상단으로 옮겨졌어요.",
+        "categoryReasons": {
+          "tabHidden": "탭이 눈에 안 띄어요",
+          "categoryMissing": "원하는 종류가 없어요",
+          "swipeHard": "옆으로 넘기기 불편해요",
+          "unfamiliar": "익숙하지 않아요"
+        },
+        "detailFooterTitle": "반응·공유 버튼은\n어느 쪽이 더 쓰기 편했나요?",
+        "detailFooterDesc": "공지를 끝까지 내리면 나오는 부분이에요.",
+        "detailFooterReasons": {
+          "hardToFind": "버튼을 찾기 어려워요",
+          "tooBig": "자리를 너무 차지해요",
+          "reactionHard": "반응 고르기 불편해요",
+          "unfamiliar": "익숙하지 않아요"
+        },
+        "overallTitle": "앞으로 어떤 UI를\n계속 쓰고 싶으세요?",
+        "keepNew": "새 UI를 계속 쓸래요",
+        "newIfImproved": "조금 고치면 새 UI를 쓸래요",
+        "backToOld": "이전 UI로 돌아가고 싶어요",
+        "commentPlaceholder": "불편했던 순간을 한 줄로 적어 주세요.",
+        "doneDesc": "보내 주신 의견은 새 UI를 고치는 데 쓸게요.\n더 생각나는 점은 내 정보 > 새 UI 피드백에 남겨 주세요."
+      },
+      "write": {
+        "composeTitle": "제목·본문·사진을 넣기에\n어느 쪽이 더 편했나요?",
+        "composeDesc": "화면을 누르면 바로 다음으로 넘어가요.",
+        "composeReasons": {
+          "inputSmall": "입력 칸이 좁아요",
+          "photoHard": "사진 넣기 불편해요",
+          "formatHard": "서식을 쓰기 어려워요",
+          "unfamiliar": "익숙하지 않아요"
+        },
+        "optionsTitle": "분류·마감일·태그를 정하기에\n어느 쪽이 더 편했나요?",
+        "optionsDesc": "발행하기 전에 고르는 화면이에요.",
+        "optionsReasons": {
+          "deadlineHard": "마감일 고르기 불편해요",
+          "tagHard": "태그 넣기 불편해요",
+          "cluttered": "한눈에 안 들어와요",
+          "unfamiliar": "익숙하지 않아요"
+        },
+        "confirmTitle": "발행 직전 확인 단계는\n어느 쪽이 더 나았나요?",
+        "confirmDesc": "주의사항과 발행할 내용을 한 화면에 모았어요.",
+        "confirmReasons": {
+          "tooMuch": "한 번에 볼 내용이 많아요",
+          "checkHard": "체크하기 번거로워요",
+          "summaryShort": "요약이 부족해요",
+          "unfamiliar": "익숙하지 않아요"
+        },
+        "overallTitle": "다음 공지도\n새 UI로 쓰고 싶으세요?",
+        "keepNew": "네, 새 UI로 쓸래요",
+        "newIfImproved": "조금 고치면 새 UI를 쓸래요",
+        "backToOld": "이전 UI로 쓰고 싶어요",
+        "commentPlaceholder": "공지를 쓰면서 막힌 곳을 적어 주세요.",
+        "doneDesc": "보내 주신 의견은 작성 화면을 고치는 데 쓸게요.\n더 생각나는 점은 내 정보 > 공지 작성 피드백에 남겨 주세요."
+      },
+      "revert": {
+        "badge": "새 UI를 껐어요",
+        "title": "어떤 점 때문에 돌아오셨나요?",
+        "desc": "해당하는 걸 모두 골라 주세요. 답하지 않고 닫아도 돼요.",
+        "reasons": {
+          "hardToRead": "공지가 눈에 잘 안 들어와요",
+          "menuMissing": "원하는 메뉴를 못 찾겠어요",
+          "slow": "느리거나 버벅여요",
+          "bug": "오류가 있어요",
+          "familiar": "그냥 이전이 익숙해요",
+          "justComparing": "잠깐 비교해 보는 중이에요"
+        }
+      }
     }
   },
   "navigation": {

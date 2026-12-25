@@ -8,11 +8,13 @@ import 'package:ziggle/app/di/locator.dart';
 import 'package:ziggle/app/modules/common/presentation/extensions/toast.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/ui_mode.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_experience_sheet.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_sheet.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_tabs.dart';
 import 'package:ziggle/app/modules/common/presentation/widgets/ziggle_navigation_bar.dart';
 import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/user/data/repositories/hive_setting_repository.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/user_bloc.dart';
 import 'package:ziggle/app/router.gr.dart';
 import 'package:ziggle/app/values/palette.dart';
@@ -58,6 +60,16 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
   Future<void> _maybeShowV5ExperiencePrompt() async {
     if (_v5PromptChecked || !mounted) return;
     _v5PromptChecked = true;
+
+    if (!_useV5) {
+      final surveyRepo = sl.maybeGet<V5SurveyRepository>();
+      if (surveyRepo != null &&
+          surveyRepo.consumePendingRevertPrompt() &&
+          (ModalRoute.isCurrentOf(context) ?? true)) {
+        await showV5RevertSurveySheet(context);
+        return;
+      }
+    }
 
     final settings = sl.maybeGet<HiveSettingRepository>();
     if (settings == null || settings.v5PromptShown) return;

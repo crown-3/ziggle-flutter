@@ -7,21 +7,32 @@ import '../models/v5_survey_state_model.dart';
 
 @singleton
 class V5SurveyRepository extends ChangeNotifier {
-  V5SurveyRepository() : _now = DateTime.now;
+  V5SurveyRepository() : _now = DateTime.now, _inMemory = false;
 
   @visibleForTesting
-  V5SurveyRepository.withClock(this._now);
+  V5SurveyRepository.withClock(this._now) : _inMemory = false;
+
+  @visibleForTesting
+  V5SurveyRepository.inMemory({
+    DateTime Function()? now,
+    V5SurveyStateModel initial = const V5SurveyStateModel(),
+  }) : _now = now ?? DateTime.now,
+       _inMemory = true,
+       _memoryData = initial;
 
   static const _boxKey = '_ziggle_v5_survey';
-  late final Box<V5SurveyStateModel> _box;
+  Box<V5SurveyStateModel>? _box;
+  final bool _inMemory;
+  V5SurveyStateModel _memoryData = const V5SurveyStateModel();
   final DateTime Function() _now;
 
   /// Transient in-memory flag set right when the user toggles v5 OFF from the
   /// profile screen, consumed once the legacy home shell mounts.
   bool _pendingRevertPrompt = false;
 
-  V5SurveyStateModel get _data =>
-      _box.get(_boxKey) ?? const V5SurveyStateModel();
+  V5SurveyStateModel get _data => _inMemory
+      ? _memoryData
+      : (_box?.get(_boxKey) ?? const V5SurveyStateModel());
 
   V5SurveySnapshot get snapshot => _data.toSnapshot();
 
@@ -29,12 +40,17 @@ class V5SurveyRepository extends ChangeNotifier {
 
   @PostConstruct(preResolve: true)
   Future<void> init() async {
+    if (_inMemory) return;
     _box = await Hive.openBox<V5SurveyStateModel>(_boxKey);
   }
 
   Future<void> _save(V5SurveyStateModel next) async {
     if (next == _data) return;
-    await _box.put(_boxKey, next);
+    if (_inMemory) {
+      _memoryData = next;
+    } else {
+      await _box!.put(_boxKey, next);
+    }
     notifyListeners();
   }
 

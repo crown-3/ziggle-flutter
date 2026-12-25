@@ -93,6 +93,107 @@
       "previewAuthor": "インフォチーム",
       "previewTitle": "2026年春学期 新規メンバー募集のご案内",
       "previewBody": "GISTのキャンパスライフをより良くする新しいメンバーを募集しています。"
+    },
+    "survey": {
+      "oldUi": "以前のUI",
+      "newUi": "新しいUI",
+      "same": "同じくらい",
+      "unsure": "よくわからない",
+      "oldDislikePrompt": "新しいUIで物足りなかった点は？",
+      "next": "次へ",
+      "submit": "送信",
+      "close": "閉じる",
+      "commentLabel": "ほかに伝えたいことはありますか？（任意）",
+      "doneTitle": "ご回答を受け取りました",
+      "banner": {
+        "homeTitle": "新しいUIは以前より使いやすくなりましたか？",
+        "homeDesc": "3つの画面を比べる短い質問です。",
+        "writeTitle": "今使った作成画面はいかがでしたか？",
+        "writeDesc": "作成画面3つを比べる短い質問です。"
+      },
+      "profile": {
+        "homeTitle": "新しいUIのフィードバックを送る",
+        "homeSubtitle": "3つの画面を比べる短い質問です",
+        "writeTitle": "お知らせ作成のフィードバックを送る",
+        "writeSubtitle": "作成画面の使い心地を教えてください"
+      },
+      "home": {
+        "feedTitle": "お知らせを一覧で見るのに\nどちらが使いやすかったですか？",
+        "feedDesc": "画面をタップするとすぐ次へ進みます。",
+        "feedReasons": {
+          "photoSmall": "写真が小さいです",
+          "lessBody": "本文の表示が少ないです",
+          "textSmall": "文字が小さいです",
+          "unfamiliar": "まだ慣れていません"
+        },
+        "categoryTitle": "見たい種類のお知らせを探すのに\nどちらが使いやすかったですか？",
+        "categoryDesc": "カテゴリータブがホーム上部に移動しました。",
+        "categoryReasons": {
+          "tabHidden": "タブが目立ちません",
+          "categoryMissing": "見たい種類がありません",
+          "swipeHard": "横に動かしにくいです",
+          "unfamiliar": "まだ慣れていません"
+        },
+        "detailFooterTitle": "リアクション・共有ボタンは\nどちらが使いやすかったですか？",
+        "detailFooterDesc": "お知らせの一番下に表示される部分です。",
+        "detailFooterReasons": {
+          "hardToFind": "ボタンを見つけにくいです",
+          "tooBig": "スペースを取りすぎています",
+          "reactionHard": "リアクションを選びにくいです",
+          "unfamiliar": "まだ慣れていません"
+        },
+        "overallTitle": "これからもどのUIを\n使い続けたいですか？",
+        "keepNew": "新しいUIを使い続けたい",
+        "newIfImproved": "少し改善されれば新しいUIを使いたい",
+        "backToOld": "以前のUIに戻したい",
+        "commentPlaceholder": "不便だった場面をひとことで教えてください。",
+        "doneDesc": "いただいたご意見は新しいUIの改善に活かします。\n気づいた点は「自分の情報 > 新しいUIのフィードバック」からいつでも送れます。"
+      },
+      "write": {
+        "composeTitle": "タイトル・本文・写真を入れるのに\nどちらが使いやすかったですか？",
+        "composeDesc": "画面をタップするとすぐ次へ進みます。",
+        "composeReasons": {
+          "inputSmall": "入力欄が狭いです",
+          "photoHard": "写真を入れにくいです",
+          "formatHard": "書式を使いにくいです",
+          "unfamiliar": "まだ慣れていません"
+        },
+        "optionsTitle": "カテゴリー・締切・タグの設定は\nどちらが使いやすかったですか？",
+        "optionsDesc": "投稿前に選ぶ画面です。",
+        "optionsReasons": {
+          "deadlineHard": "締切を選びにくいです",
+          "tagHard": "タグを入れにくいです",
+          "cluttered": "一目で分かりにくいです",
+          "unfamiliar": "まだ慣れていません"
+        },
+        "confirmTitle": "投稿直前の確認ステップは\nどちらがよかったですか？",
+        "confirmDesc": "注意事項と投稿内容を1つの画面にまとめました。",
+        "confirmReasons": {
+          "tooMuch": "一度に見る情報が多いです",
+          "checkHard": "チェックするのが面倒です",
+          "summaryShort": "要約が物足りません",
+          "unfamiliar": "まだ慣れていません"
+        },
+        "overallTitle": "次のお知らせも\n新しいUIで書きたいですか？",
+        "keepNew": "はい、新しいUIで書きたい",
+        "newIfImproved": "少し改善されれば新しいUIを使いたい",
+        "backToOld": "以前のUIで書きたい",
+        "commentPlaceholder": "作成中につまずいた点を教えてください。",
+        "doneDesc": "いただいたご意見は作成画面の改善に活かします。\n気づいた点は「自分の情報 > お知らせ作成のフィードバック」からいつでも送れます。"
+      },
+      "revert": {
+        "badge": "新しいUIをオフにしました",
+        "title": "元の画面に戻した理由は何ですか？",
+        "desc": "当てはまるものをすべて選んでください。回答せずに閉じても構いません。",
+        "reasons": {
+          "hardToRead": "お知らせが見づらいです",
+          "menuMissing": "探しているメニューが見つかりません",
+          "slow": "動作が遅い・カクつきます",
+          "bug": "不具合があります",
+          "familiar": "以前の画面に慣れています",
+          "justComparing": "少し比べているだけです"
+        }
+      }
     }
   },
   "navigation": {

@@ -93,6 +93,107 @@
       "previewAuthor": "Infoteam",
       "previewTitle": "2026 Spring New Member Recruitment",
       "previewBody": "We are looking for new members to build a better campus experience at GIST."
+    },
+    "survey": {
+      "oldUi": "Old UI",
+      "newUi": "New UI",
+      "same": "About the same",
+      "unsure": "Not sure",
+      "oldDislikePrompt": "What felt lacking in the new UI?",
+      "next": "Next",
+      "submit": "Send",
+      "close": "Close",
+      "commentLabel": "Anything else to add? (Optional)",
+      "doneTitle": "Thanks for your feedback",
+      "banner": {
+        "homeTitle": "Is the new UI easier to use?",
+        "homeDesc": "A quick survey comparing 3 screens.",
+        "writeTitle": "How was the new notice editor?",
+        "writeDesc": "A quick survey comparing 3 editor screens."
+      },
+      "profile": {
+        "homeTitle": "Send new UI feedback",
+        "homeSubtitle": "A quick survey comparing 3 screens",
+        "writeTitle": "Send notice editor feedback",
+        "writeSubtitle": "Tell us how the new editor felt"
+      },
+      "home": {
+        "feedTitle": "Which was easier for\nbrowsing notices?",
+        "feedDesc": "Tap a screen to move straight to the next question.",
+        "feedReasons": {
+          "photoSmall": "Photos are too small",
+          "lessBody": "Shows less body text",
+          "textSmall": "Text is too small",
+          "unfamiliar": "Not used to it yet"
+        },
+        "categoryTitle": "Which was easier for\nfinding a notice category?",
+        "categoryDesc": "Category tabs moved to the top of the home screen.",
+        "categoryReasons": {
+          "tabHidden": "Tabs don't stand out",
+          "categoryMissing": "Missing a category I want",
+          "swipeHard": "Hard to swipe sideways",
+          "unfamiliar": "Not used to it yet"
+        },
+        "detailFooterTitle": "Which reaction & share buttons\nwere easier to use?",
+        "detailFooterDesc": "Shown at the bottom of a notice.",
+        "detailFooterReasons": {
+          "hardToFind": "Hard to find buttons",
+          "tooBig": "Takes too much space",
+          "reactionHard": "Hard to pick reactions",
+          "unfamiliar": "Not used to it yet"
+        },
+        "overallTitle": "Which UI would you like\nto keep using?",
+        "keepNew": "I'll keep using the new UI",
+        "newIfImproved": "New UI if a few things improve",
+        "backToOld": "I want to go back to the old UI",
+        "commentPlaceholder": "Share a moment that felt inconvenient.",
+        "doneDesc": "We'll use your feedback to improve the new UI.\nYou can share more anytime in My Info > Send new UI feedback."
+      },
+      "write": {
+        "composeTitle": "Which was easier for adding\ntitle, body, and photos?",
+        "composeDesc": "Tap a screen to move straight to the next question.",
+        "composeReasons": {
+          "inputSmall": "Input area is too small",
+          "photoHard": "Hard to add photos",
+          "formatHard": "Hard to use formatting",
+          "unfamiliar": "Not used to it yet"
+        },
+        "optionsTitle": "Which was easier for setting\ncategory, deadline, and tags?",
+        "optionsDesc": "The screen shown before publishing.",
+        "optionsReasons": {
+          "deadlineHard": "Hard to pick a deadline",
+          "tagHard": "Hard to add tags",
+          "cluttered": "Hard to take in at a glance",
+          "unfamiliar": "Not used to it yet"
+        },
+        "confirmTitle": "Which final confirmation step\nfelt better before publishing?",
+        "confirmDesc": "Guidelines and publishing summary are shown together.",
+        "confirmReasons": {
+          "tooMuch": "Too much to read at once",
+          "checkHard": "Tedious to check items",
+          "summaryShort": "Summary lacks detail",
+          "unfamiliar": "Not used to it yet"
+        },
+        "overallTitle": "Would you use the new UI\nfor your next notice?",
+        "keepNew": "Yes, I'll use the new UI",
+        "newIfImproved": "New UI if a few things improve",
+        "backToOld": "I want to use the old UI",
+        "commentPlaceholder": "Tell us where you got stuck while writing.",
+        "doneDesc": "We'll use your feedback to improve the editor.\nYou can share more anytime in My Info > Send notice editor feedback."
+      },
+      "revert": {
+        "badge": "New UI turned off",
+        "title": "What made you switch back?",
+        "desc": "Select all that apply. You can close without answering.",
+        "reasons": {
+          "hardToRead": "Notices are harder to scan",
+          "menuMissing": "Couldn't find a menu I needed",
+          "slow": "Feels slow or laggy",
+          "bug": "Ran into a bug",
+          "familiar": "Just more used to the old UI",
+          "justComparing": "Just comparing for a moment"
+        }
+      }
     }
   },
   "navigation": {

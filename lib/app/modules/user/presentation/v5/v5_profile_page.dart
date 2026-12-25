@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:ziggle/app/di/locator.dart';
+import 'package:ziggle/app/modules/common/domain/v5_survey_config.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/ui_mode.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_dialog.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
 import 'package:ziggle/app/modules/common/presentation/v5/v5_style.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_sheet.dart';
 import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
 import 'package:ziggle/app/modules/core/domain/enums/page_source.dart';
 import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
 import 'package:ziggle/app/modules/notices/domain/enums/notice_type.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
 import 'package:ziggle/app/modules/user/domain/entities/user_entity.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/auth_bloc.dart';
 import 'package:ziggle/app/modules/user/presentation/bloc/user_bloc.dart';
@@ -166,21 +172,71 @@ class V5ProfilePage extends StatelessWidget {
 class V5UiModeCard extends StatelessWidget {
   const V5UiModeCard({super.key});
 
+  Widget _buildCard(BuildContext context, V5SurveyRepository? surveyRepo) {
+    final useV5 = UiMode.useV5;
+    final profileSurvey = context.t.v5.survey.profile;
+    final showWriteFeedback =
+        useV5 && (surveyRepo?.canShowWriteProfileEntry ?? false);
+
+    return V5MenuCard(
+      rows: [
+        V5MenuRow(
+          icon: Assets.icons.v5.display,
+          title: context.t.v5.useV5,
+          subtitle: context.t.v5.newUiHint,
+          trailing: V5Toggle(value: useV5),
+          onTap: () {
+            V5Haptics.selection();
+            UiMode.change(context, !useV5);
+          },
+        ),
+        if (useV5)
+          V5MenuRow(
+            icon: Assets.icons.v5.feedback,
+            title: profileSurvey.homeTitle,
+            subtitle: profileSurvey.homeSubtitle,
+            trailing: const V5Chevron(),
+            onTap: () {
+              V5Haptics.selection();
+              unawaited(
+                showV5FeedbackSurveySheet(
+                  context,
+                  survey: V5SurveyType.home,
+                  entry: V5SurveyEntry.profile,
+                ),
+              );
+            },
+          ),
+        if (showWriteFeedback)
+          V5MenuRow(
+            icon: Assets.icons.v5.feedback,
+            title: profileSurvey.writeTitle,
+            subtitle: profileSurvey.writeSubtitle,
+            trailing: const V5Chevron(),
+            onTap: () {
+              V5Haptics.selection();
+              unawaited(
+                showV5FeedbackSurveySheet(
+                  context,
+                  survey: V5SurveyType.write,
+                  entry: V5SurveyEntry.profile,
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => V5MenuCard(
-    rows: [
-      V5MenuRow(
-        icon: Assets.icons.v5.display,
-        title: context.t.v5.useV5,
-        subtitle: context.t.v5.newUiHint,
-        trailing: V5Toggle(value: UiMode.useV5),
-        onTap: () {
-          V5Haptics.selection();
-          UiMode.change(context, !UiMode.useV5);
-        },
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final surveyRepo = sl.maybeGet<V5SurveyRepository>();
+    if (surveyRepo == null) return _buildCard(context, null);
+    return ListenableBuilder(
+      listenable: surveyRepo,
+      builder: (context, _) => _buildCard(context, surveyRepo),
+    );
+  }
 }
 
 class _ProfileCard extends StatelessWidget {

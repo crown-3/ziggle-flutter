@@ -1,0 +1,189 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:ziggle/app/di/locator.dart';
+import 'package:ziggle/app/modules/common/domain/v5_survey_config.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/ui_mode.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_flame_icon.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_haptics.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_style.dart';
+import 'package:ziggle/app/modules/common/presentation/v5/v5_survey_sheet.dart';
+import 'package:ziggle/app/modules/core/data/models/analytics_event.dart';
+import 'package:ziggle/app/modules/core/domain/enums/event_type.dart';
+import 'package:ziggle/app/modules/core/domain/repositories/analytics_repository.dart';
+import 'package:ziggle/app/modules/user/data/repositories/v5_survey_repository.dart';
+import 'package:ziggle/gen/assets.gen.dart';
+import 'package:ziggle/gen/strings.g.dart';
+
+/// Listens to [V5SurveyRepository] and renders the eligible feedback banner
+/// at the top of `V5FeedPage`'s 'All' tab.
+///
+/// Logs `view_survey_banner` once per distinct `(survey, showCount)` exposure
+/// rather than on every widget rebuild.
+class V5SurveyBannerSlot extends StatefulWidget {
+  const V5SurveyBannerSlot({super.key});
+
+  @override
+  State<V5SurveyBannerSlot> createState() => _V5SurveyBannerSlotState();
+}
+
+class _V5SurveyBannerSlotState extends State<V5SurveyBannerSlot> {
+  (V5SurveyType, int)? _lastLoggedExposure;
+
+  void _logExposureIfNeeded(V5SurveyType survey, int showCount) {
+    final key = (survey, showCount);
+    if (_lastLoggedExposure == key) return;
+    _lastLoggedExposure = key;
+    sl.maybeGet<AnalyticsRepository>()?.logEvent(
+      EventType.view,
+      AnalyticsEvent.surveyBanner(survey: survey.code, showCount: showCount),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = sl.maybeGet<V5SurveyRepository>();
+    if (repo == null) return const SizedBox.shrink();
+
+    return ListenableBuilder(
+      listenable: repo,
+      builder: (context, _) {
+        final survey = repo.activeBanner(useV5: UiMode.useV5);
+        if (survey == null) {
+          _lastLoggedExposure = null;
+          return const SizedBox.shrink();
+        }
+        final showCount = repo.bannerShowCount(survey);
+        _logExposureIfNeeded(survey, showCount);
+
+        final bannerText = context.t.v5.survey.banner;
+        final isWrite = survey == V5SurveyType.write;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 9, 16, 0),
+          child: V5SurveyBanner(
+            title: isWrite ? bannerText.writeTitle : bannerText.homeTitle,
+            description: isWrite ? bannerText.writeDesc : bannerText.homeDesc,
+            dismissLabel: context.t.v5.survey.close,
+            onTap: () {
+              V5Haptics.selection();
+              unawaited(
+                showV5FeedbackSurveySheet(
+                  context,
+                  survey: survey,
+                  entry: V5SurveyEntry.banner,
+                ),
+              );
+            },
+            onDismiss: () {
+              V5Haptics.selection();
+              sl.maybeGet<AnalyticsRepository>()?.logEvent(
+                EventType.click,
+                AnalyticsEvent.surveyBannerDismiss(
+                  survey: survey.code,
+                  showCount: showCount,
+                ),
+              );
+              unawaited(repo.recordBannerDismissed(survey));
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class V5SurveyBanner extends StatelessWidget {
+  const V5SurveyBanner({
+    super.key,
+    required this.title,
+    required this.description,
+    required this.dismissLabel,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  final String title;
+  final String description;
+  final String dismissLabel;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 66),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: V5.orange50,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: '$title $description',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        const V5FlameIcon(active: true, size: 30),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                title,
+                                style: V5.button15.copyWith(height: 1.35),
+                              ),
+                              Text(
+                                description,
+                                style: V5.caption12.copyWith(color: V5.gray600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: dismissLabel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onDismiss,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 14),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Assets.icons.v5.close.svg(
+                        width: 16,
+                        height: 16,
+                        colorFilter: const ColorFilter.mode(
+                          V5.gray500,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

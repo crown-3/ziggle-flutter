@@ -23,8 +23,9 @@ import 'v5_feed_cubit.dart';
 import 'v5_notice_card.dart';
 
 class V5NoticeList extends StatefulWidget {
-  const V5NoticeList({super.key, required this.tab});
+  const V5NoticeList({super.key, required this.tab, this.header});
   final V5List tab;
+  final Widget? header;
 
   @override
   State<V5NoticeList> createState() => _V5NoticeListState();
@@ -99,6 +100,8 @@ class _V5NoticeListState extends State<V5NoticeList> {
                 },
                 slivers: [
                   V5SliverRefreshControl(onRefresh: () => cubit.load(tab)),
+                  if (widget.header case final header?)
+                    SliverToBoxAdapter(child: header),
                   if (state.notices.isEmpty && !failed)
                     SliverFillRemaining(
                       hasScrollBody: false,
