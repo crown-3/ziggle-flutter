@@ -72,7 +72,7 @@ class _ZiggleBottomNavigationPageState extends State<ZiggleBottomNavigationPage>
     unawaited(_markV5PromptShown(settings));
     final tryV5 = await showV5ExperienceSheet(context);
     if (tryV5 == true && mounted) {
-      await UiMode.change(context, true);
+      await UiMode.change(context, true, source: UiModeChangeSource.prompt);
     }
   }
 

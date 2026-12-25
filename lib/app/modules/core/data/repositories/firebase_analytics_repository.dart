@@ -27,7 +27,17 @@ class FirebaseAnalyticsRepository implements AnalyticsRepository {
   void logEvent(EventType type, AnalyticsEvent event) {
     _analytics.logEvent(
       name: '${type.name}_${event.name}',
-      parameters: event.parameters,
+      parameters: event.parameters.map(
+        (key, value) => MapEntry(
+          key,
+          switch (value) {
+            String() || num() => value,
+            bool() => value ? 1 : 0,
+            Iterable() => value.join(','),
+            _ => value.toString(),
+          },
+        ),
+      ),
     );
   }
 }
